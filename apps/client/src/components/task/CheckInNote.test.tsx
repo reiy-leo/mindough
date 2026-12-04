@@ -12,6 +12,20 @@ import { MemoryAdapter, Store, type Task } from '@mindough/core';
 
 const toast = vi.fn();
 vi.mock('../../lib/ui', () => ({ useUi: () => ({ toast }) }));
+// 2026-12-04 起框里是正文那种编辑器：换成文本框，只验增删收起（同 TaskBody.test）
+vi.mock('../editor/LazyMdEditor', () => ({
+  LazyMdEditor: (p: { value: string; onChange: (v: string) => void; onBlur?: () => void; onEscape?: () => void; autoFocus?: boolean | string; placeholder?: string; label: string }) => (
+    <textarea
+      aria-label={p.label}
+      placeholder={p.placeholder}
+      autoFocus={!!p.autoFocus}
+      value={p.value}
+      onChange={(e) => p.onChange(e.target.value)}
+      onBlur={p.onBlur}
+      onKeyDown={(e) => e.key === 'Escape' && p.onEscape?.()}
+    />
+  ),
+}));
 
 import { CheckInNote } from './CheckInNote';
 import { checkInNoteShown } from '../../lib/prop-chips';

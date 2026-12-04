@@ -71,6 +71,8 @@ describe('达标时存档', () => {
     expect(a.body_md).toBe('读书 · 2026-11-02\n\n第三章：**很好看**\n- 摘抄一句');
     expect(a.status).toBe('完成');
     expect(a.done_at).toBe(store.now().toISOString());
+    // 日期填今天（Rei 2026-12-04）
+    expect(a.scheduled_date).toBe(store.today());
     expect(a.recurrence).toBeNull();
     expect(a.completion_mode).toBe('once');
     expect(a.group_id).toBe(g.id);

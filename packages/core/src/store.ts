@@ -2806,6 +2806,7 @@ export class Store {
    * 正文标题下面有内容（空行、空段落不算）或挂着附件：新建一条普通任务，状态「完成」、完成时间是现在，
    * 正文 = 「标题 · 节点日期」+ 原来标题下面的内容，附件跟着挪过去；项目、类型（内置的置顶 / 收藏 / 紧急 / 重要不抄）、心情照抄；
    * 用 FS 前后关系挂成打卡的前置（前置已完成，打卡照常可开始）。打卡正文只留标题行。没内容什么都不做，返回 null。
+   * 日期填今天（逻辑今天，Rei 2026-12-04「打卡有内容达成目标后新建的任务目标日期设为今天」）；一次性补存不填。
    * id 由「打卡 + 节点 + 序号」算（两台设备各自生成也是同一行）；严格模式下打卡锁着就不动。
    */
   private archiveCheckInBody(taskId: string, node: string, opts: { doneAt?: string; firstOnly?: boolean } = {}): Task | null {
@@ -2834,7 +2835,7 @@ export class Store {
     this.batch(() => {
       // 先建成待办：严格模式下完成的任务不能再挂类型、前后关系、附件，最后一步才标完成
       this.createTask(
-        { id, body_md: archiveBody(title, node, rest), status: '待办', group_id: task.group_id, milestone_id: task.milestone_id ?? null, type_id: null, completion_mode: 'once', mood: task.mood ?? null, created_at: doneAt },
+        { id, body_md: archiveBody(title, node, rest), status: '待办', group_id: task.group_id, scheduled_date: opts.firstOnly ? null : this.today(), milestone_id: task.milestone_id ?? null, type_id: null, completion_mode: 'once', mood: task.mood ?? null, created_at: doneAt },
         { joinMyDay: false },
       );
       const cats = this.categoryIdsOfTask(task.id).filter((c) => !isMarkerCategory(c));

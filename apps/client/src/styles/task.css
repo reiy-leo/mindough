@@ -2381,4 +2381,19 @@ html[data-layout='mobile'] .date-panel .date-clear {
 }
 .checkin-note-input {
   cursor: text;
+  white-space: normal;
+}
+/* 打卡描述用编辑器后（Rei 2026-12-04）：字号同原来的纯文字框，第一行不当标题放大 */
+.checkin-note .md-editor-content {
+  font-size: 14px;
+  line-height: 1.6;
+}
+.checkin-note-text.md-editor-content {
+  white-space: normal;
+}
+.checkin-note-text.md-editor-content > :first-child {
+  margin-top: 0;
+}
+.checkin-note-text.md-editor-content > :last-child {
+  margin-bottom: 0;
 }

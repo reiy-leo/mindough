@@ -5,14 +5,16 @@
  * - 没写时不显示，从「+」菜单选「打卡描述」才出来、光标进去（autoFocus）；写了就一直显示；
  * - 删空后离开（失焦 / Esc）就收起，回到「+」菜单；框内右上角的 × 一下清掉并收起，提示里能撤销（同心情胶囊的 ×）。
  * - 09:31 去掉框头（「打卡描述的label不要，换成用placeholder」）：框里只有输入区，空着时靠占位「添加打卡描述…」说明用途；读屏名还是「打卡描述」。
- * 纯文字（task.checkin_note），边打边存（Rei 2026-11-13 06:19，lib/live-save：停手 300 ms 存，失焦 / Esc / 关掉 / 页面藏起 / 打卡前马上存，选字中不存）。
+ * 2026-12-04 起用和正文一样的编辑器（Rei「打卡描述中要支持编辑器」）：存 markdown，没有标题行规则，手机有格式栏，可 @ 提及。
+ * task.checkin_note，边打边存（Rei 2026-11-13 06:19，lib/live-save：停手 300 ms 存，失焦 / Esc / 关掉 / 页面藏起 / 打卡前马上存，选字中不存）。
  * 打卡达标把正文存档时它不动。
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button as RacButton } from 'react-aria-components';
 import { X } from 'lucide-react';
 import type { Store, Task } from '@mindough/core';
-import { AutoTextarea } from '../../ui/primitives';
+import { LazyMdEditor } from '../editor/LazyMdEditor';
+import { Markdown } from '../Markdown';
 import { registerTaskFlush } from '../../lib/body-flush';
 import { createLiveSaver, onPageHide } from '../../lib/live-save';
 import { tr } from '../../lib/i18n';
@@ -89,31 +91,30 @@ export function CheckInNote({
         </RacButton>
       )}
       {readOnly ? (
-        <p className="checkin-note-text">{saved}</p>
+        <Markdown source={saved} className="checkin-note-text md-editor-content" />
       ) : (
-        <AutoTextarea
-          label={tr('打卡描述')}
-          className="checkin-note-input"
-          minRows={1}
-          value={text}
-          autoFocus={autoFocus}
-          placeholder={tr('添加打卡描述…')}
-          onFocus={() => onOpenChange?.(true)}
-          onChange={(v) => {
-            editing.current = true;
-            latest.current = v;
-            setText(v);
-            saver.schedule();
-          }}
-          onBlur={leave}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              const el = e.currentTarget;
+        <div className="checkin-note-input" onFocusCapture={() => onOpenChange?.(true)}>
+          <LazyMdEditor
+            className="checkin-note-md"
+            label={tr('打卡描述')}
+            value={text}
+            autoFocus={autoFocus}
+            placeholder={tr('添加打卡描述…')}
+            mention={{ scope: 'task', selfId: task.id }}
+            formatBar
+            onChange={(v) => {
+              editing.current = true;
+              latest.current = v;
+              setText(v);
+              saver.schedule();
+            }}
+            onBlur={leave}
+            onEscape={() => {
               leave();
-              el.blur();
-            }
-          }}
-        />
+              (document.activeElement as HTMLElement | null)?.blur();
+            }}
+          />
+        </div>
       )}
     </section>
   );
