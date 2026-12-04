@@ -841,7 +841,7 @@
 }
 /* 带颜色的引用（Rei 2026-12-04 12:35「blockquote上下要有padding，文字颜色要和背景颜色契合」，改了 11-22「高度不改变」）：
    换竖条颜色和底色，上下加 6px 内边距（首段上、末段下外边距去掉，免得叠出一截），字色跟着底色：
-   亮色用同色系的深色，暗色用同色系的浅色，亮暗各一套固定值，三皮肤、素净档共用。链接、行内代码等照旧用自己的颜色。没颜色的引用不变。 */
+   亮色用同色系的深色，暗色用同色系的浅色，亮暗各一套固定值，三皮肤、素净档共用。链接、行内代码等照旧用自己的颜色。没颜色的引用也加同样的上下内边距（Rei 2026-12-04 14:54），字色不变。 */
 :root {
   --qt-gray: #5a5955;
   --qt-brown: #64473a;
@@ -864,14 +864,14 @@
   --qt-pink: #f0bdd7;
   --qt-red: #f4bbb8;
 }
-.md blockquote[data-color] {
+.md blockquote {
   padding-top: 6px;
   padding-bottom: 6px;
 }
-.md blockquote[data-color] > :first-child {
+.md blockquote > :first-child {
   margin-top: 0;
 }
-.md blockquote[data-color] > :last-child {
+.md blockquote > :last-child {
   margin-bottom: 0;
 }
 .md blockquote[data-color='gray'] { border-left-color: var(--qc-gray); background: var(--hl-gray); color: var(--qt-gray); }
