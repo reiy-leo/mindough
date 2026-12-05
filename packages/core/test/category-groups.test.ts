@@ -37,7 +37,7 @@ describe('选分组：过滤', () => {
   });
   it('拼音首字母、全拼都能搜', () => {
     expect(ids(filterGroupOptions(builtin, 'st'))).toEqual(['body']);
-    expect(ids(filterGroupOptions(builtin, 'sh'))).toEqual(['body', 'life']); // 身体 shenti、生活 shenghuo
+    expect(ids(filterGroupOptions(builtin, 'sh'))).toEqual(['body', 'life', 'income']); // 身体 shenti、生活 shenghuo、收入 shouru
     expect(ids(filterGroupOptions(builtin, 'ah'))).toEqual(['hobby']);
     expect(ids(filterGroupOptions(builtin, 'shenghuo'))).toEqual(['life']);
     expect(ids(filterGroupOptions(builtin, 'XX'))).toEqual(['study']);
@@ -84,8 +84,8 @@ describe('自建分组：存法', () => {
       { id: 'cg-02', name: '旅行' },
     ]);
   });
-  it('分组顺序：内置前五组、自建组、「其他」，固定的「内置」组最后', () => {
-    expect(categoryGroupOrder([{ id: 'cg-1' }, { id: 'cg-2' }])).toEqual(['body', 'life', 'study', 'hobby', 'people', 'cg-1', 'cg-2', 'other', 'builtin']);
+  it('分组顺序：内置前七组（含 2026-12-06 加的支出、收入）、自建组、「其他」，固定的「内置」组最后', () => {
+    expect(categoryGroupOrder([{ id: 'cg-1' }, { id: 'cg-2' }])).toEqual(['body', 'life', 'study', 'hobby', 'people', 'expense', 'income', 'cg-1', 'cg-2', 'other', 'builtin']);
   });
   it('放进自建组的记录：只认 cg- 开头的组，同一类型后写的算；拿出来就删那一项', () => {
     expect([...customGroupAssignments(['a=cg-1', 'b=life', 'a=cg-2', 3, '=cg-1'])]).toEqual([['a', 'cg-2']]);
@@ -113,7 +113,7 @@ describe('Store：新建分组、放进去、换回内置组', () => {
     const gid = s.createCategoryGroup('  户外 ')!;
     expect(gid).toMatch(/^cg-/);
     expect(s.customCategoryGroups()).toEqual([{ id: gid, name: '户外' }]);
-    expect(s.categoryGroupIds()).toEqual(['body', 'life', 'study', 'hobby', 'people', gid, 'other', 'builtin']);
+    expect(s.categoryGroupIds()).toEqual(['body', 'life', 'study', 'hobby', 'people', 'expense', 'income', gid, 'other', 'builtin']);
     expect(s.customCategoryGroupName(gid)).toBe('户外');
     s.setCategoryGroup(c.id, gid);
     expect(s.categoryGroup(c.id)).toBe(gid);

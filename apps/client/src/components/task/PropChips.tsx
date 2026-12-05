@@ -10,14 +10,15 @@
  * - 菜单里的「附件」（Rei 2026-10-25）：打开系统文件选择（可多选），加过附件也一直在，所以能加附件时「+」不藏。
  * - 里程碑（Rei 2026-11-13 09:19）：只有项目里的任务有，紧跟项目；点开是这个项目里程碑的可搜索下拉，能新建（MilestonePicker）。
  * - 菜单里的「打卡描述」（Rei 2026-11-13 07:25）：只有打卡、而且还没写时有；选了在胶囊行上面打开那个框、光标进去（框是 TaskDetail 的 CheckInNote）。
- * - 菜单分三组、组间分隔线（Rei 2026-11-11）：日期、完成方式、重复、提醒 ｜ 项目、资料、类型 ｜ 心情、打卡描述、附件、卡片颜色（lib/prop-chips PROP_SECTION；项目 2026-11-12 挪进第 2 组）；
+ * - 金钱（Rei 2026-12-06，docs/MONEY.md）：在心情后面；胶囊写「−¥35.50」「+¥2,000」，支出红、收入绿；点开是 MoneyEditor（支出 / 收入 + 金额）。
+ * - 菜单分三组、组间分隔线（Rei 2026-11-11）：日期、完成方式、重复、提醒 ｜ 项目、资料、类型 ｜ 心情、金钱、打卡描述、附件、卡片颜色（lib/prop-chips PROP_SECTION；项目 2026-11-12 挪进第 2 组）；
  *   胶囊行按同一个 PROP_ORDER 排，不画分隔。
  * 资料行和任务字段（进度、看到哪…）不在这里，仍在原来的属性卡片里。
  */
 import { useLocked } from '../../lib/strict';
 import { useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { Button as RacButton, Dialog, Menu, MenuItem, MenuTrigger, Popover, Separator } from 'react-aria-components';
-import { Bell, CalendarDays, Library, Milestone as MilestoneIcon, NotebookText, Paintbrush, Paperclip, Plus, Repeat, Shapes, Smile, Tag, X } from 'lucide-react';
+import { Bell, CalendarDays, Library, Milestone as MilestoneIcon, NotebookText, Paintbrush, Paperclip, Plus, Repeat, Shapes, Smile, Tag, Wallet, X } from 'lucide-react';
 import { MoodIcon } from '../journal/MoodIcon';
 import { MoodGrid } from '../journal/MoodGrid';
 import {
@@ -32,7 +33,9 @@ import {
   cardColorOf,
   CARD_COLOR_VALUES,
   moodLabel,
+  formatSignedCny,
 } from '@mindough/core';
+import { MoneyEditor } from './MoneyEditor';
 import { CardColorPicker } from '../CardColorPicker';
 import { cardColorLabel } from '../../lib/card-colors';
 import { useSettings } from '../../lib/settings';
@@ -72,6 +75,8 @@ export function propLabel(id: PropId): string {
       return tr('里程碑');
     case 'mood':
       return tr('心情');
+    case 'money':
+      return tr('金钱');
     case 'color':
       return tr('卡片颜色');
   }
@@ -89,6 +94,8 @@ interface ChipView {
   aria: string;
   danger?: boolean;
   color?: string;
+  /** 金钱：支出（红）还是收入（绿）。 */
+  money?: 'in' | 'out';
 }
 
 export function PropChips({
@@ -172,6 +179,11 @@ export function PropChips({
       case 'mood': {
         const s = moodLabel(task.mood);
         return { icon: <MoodIcon mood={task.mood ?? ''} size={16} />, text: s, aria: s };
+      }
+      case 'money': {
+        const cents = task.money_cents ?? 0;
+        const s = formatSignedCny(cents);
+        return { icon: <Wallet size={14} />, text: s, aria: cents < 0 ? tr('支出 {amount}', { amount: s }) : tr('收入 {amount}', { amount: s }), money: cents < 0 ? 'out' : 'in' };
       }
       case 'color': {
         const c = cardColorOf(task);
@@ -268,6 +280,8 @@ export function PropChips({
             />
           </div>
         );
+      case 'money':
+        return <MoneyEditor value={task.money_cents} onChange={(c) => store.setTaskMoney(task.id, c)} onDone={close} />;
       case 'color':
         return (
           <div className="pop-section">
@@ -302,7 +316,7 @@ export function PropChips({
         const v = view(id);
         const label = propLabel(id);
         return (
-          <span key={id} className={`pchip-wrap${v.danger ? ' is-danger' : ''}${v.color ? ' has-color' : ''}`} style={v.color ? ({ '--chip-color': v.color } as CSSProperties) : undefined}>
+          <span key={id} className={`pchip-wrap${v.danger ? ' is-danger' : ''}${v.color ? ' has-color' : ''}${v.money ? ` is-money-${v.money}` : ''}`} style={v.color ? ({ '--chip-color': v.color } as CSSProperties) : undefined}>
             <RacButton
               ref={(el: HTMLButtonElement | null) => {
                 if (el) chipRefs.current.set(id, el);
@@ -430,6 +444,8 @@ function addIcon(id: PropId, task: Task): ReactNode {
       return <MilestoneIcon size={16} />;
     case 'mood':
       return <Smile size={16} />;
+    case 'money':
+      return <Wallet size={16} />;
     case 'color':
       return <Paintbrush size={16} />;
   }

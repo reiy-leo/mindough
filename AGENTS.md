@@ -52,6 +52,7 @@ packages/core/src/      纯逻辑，无 DOM（每个模块都有 test/*.test.ts�
   date-grid.ts          日期面板的月历格子（Rei 2026-11-01 方案 A）：公历 / 农历月都排 42 格（含闰月）、翻页 stepView、键盘翻页落点 shiftFocus、点格子规则 clickDay、拖选 dragRange
   timezone.ts           任务时区（Rei 2026-10-25）：task.time_zone（IANA，空 = 跟着设备）、常用 / 全部时区、那天的偏移（夏令时）、taskToday / isTaskOverdue / timeZoneBadge；中文城市名在 timezone-names.ts
   journal.ts            日记（Rei 2026-10-17）：日期 → 固定 id、「一天从几点开始」、将来不能写、31 个心情 id（2026-11-16 从 12 个加到 31 个，`MOOD_IDS` 顺序从最积极到最消极，就是显示顺序）、字数、同步保护（两边都改时输家收进折叠块，base_at 判断有没有看到对方）
+  money-ledger.ts       金钱和成本页（docs/MONEY.md）：task.money_cents（人民币分，正收入负支出）的解析和显示、归到哪一天、日 / 周 / 月 / 年时段、按类型汇总；收支类别在 seed/money-categories.ts（8002 段固定 id，每台设备补一次）
   merge.ts              资料 / 人物合并：合并后的值与冲突、可能重复的分组、merged_into 解析与成环处理（写入在 Store.mergeLibraryItems / mergePeople）
   links.ts money.ts episode.ts  字段种类的逻辑：站点编号（IMDb / 豆瓣）与更多链接、金额 + 币种、看到第几季第几集
   lookup.ts             在线找资料的纯逻辑：结果形状、按什么找（去季标记、电影 / 剧集）、库里的同一条、自动补全逐项计划；来源存 fields._source
@@ -62,7 +63,7 @@ packages/core/src/      纯逻辑，无 DOM（每个模块都有 test/*.test.ts�
   archive/              导入导出 Markdown 文件夹（单独入口 @mindough/core/archive，yaml + fflate，按需加载；格式见 docs/EXPORT.md）
   storage/              StorageAdapter 接口；memory、localStorage、SQLite（sql.ts + schema.ts 迁移）适配器；migrate.ts（localStorage → SQLite）
   categories.ts         类型（Rei 2026-10-26 打卡分类 + 项目分类合成一套，界面叫「类型」）：同名合并（survivorOrder）、merged_into 解析、旧行映射（categoryFromCheckin / fillCategory）；不能删（CategoryDeleteError）。读写走 store.categories() / category(id) / categoryOf(task) / createCategory / updateCategory；选择器顺序用 store.pickerCategories() / frequentCategories(n)，别自己按 sort 排
-  category-prefs.ts     类型页方案 C（Rei 2026-10-28）：分组（界面原叫大类，2026-11-12 改名；内置 6 组默认在 seed，改到内置组的存偏好 category.groups；自建组一组一行偏好 category.custom_group.<cg-id>、放进自建组存 category.custom_group_of；过滤 / 新建 filterGroupOptions / groupCreateName）、常用 / 普通 / 不显示三档（常用存偏好 category.frequent）、选择器顺序（常用 + 最近用过）、拼音首字母搜索（tiny-pinyin + pinyin-polyphone.ts）
+  category-prefs.ts     类型页方案 C（Rei 2026-10-28）：分组（界面原叫大类，2026-11-12 改名；内置 8 组（含支出、收入）默认在 seed，改到内置组的存偏好 category.groups；自建组一组一行偏好 category.custom_group.<cg-id>、放进自建组存 category.custom_group_of；过滤 / 新建 filterGroupOptions / groupCreateName）、常用 / 普通 / 不显示三档（常用存偏好 category.frequent）、选择器顺序（常用 + 最近用过）、拼音首字母搜索（tiny-pinyin + pinyin-polyphone.ts）
   demo-cleanup.ts       清除旧演示数据（Rei 2026-11-18 演示模式，docs/DEMO-MODE.md）：老设备生产库里没动过的演示行 oldDemoRows / clearOldDemoRows（打墓碑、照常同步）
   seed/                 内置 11 种资料库、内置类型「置顶」「收藏」「紧急」「重要」（锁定；原来内置的 27 个从 2026-11-12 起是普通类型，新库不预置，任务指着时补回）、演示数据
 apps/client/src/
@@ -78,6 +79,7 @@ apps/client/src/
   lib/lunar.ts          节假日订阅（原「农历订阅」）：经 Worker /api/calendar/ics 代拉、存 localStorage、到点同步（useLunarSubScheduler 挂在 App）、useLunar(store).day(date)；日期格子小字用 DateGrid 的 LunarMark（DatePanel 也导出），日期标题用 components/LunarLine，设置在 components/CalendarSettings（设置 → 日历）；样式 styles/lunar.css
   pages/Calendar.tsx    日历页（侧栏「计划 → 日历」，路由 id 还是 agenda，地址 #/calendar）
   pages/Journal.tsx     日记页（docs/JOURNAL.md）
+  pages/Cost.tsx        成本页（侧栏「持续 → 成本」，#/cost，docs/MONEY.md）；金额弹层 components/task/MoneyEditor.tsx
   pages/Library.tsx     资料库页与资料详情（人物库沿用 pages/People.tsx 的人物详情）
   components/ pages/    业务组件与页面（不写死平台样式）
   lib/touch-reorder.ts  手指拖动（长按拿起，不走原生拖放）：我的一天、待安排、看板跨列、类型 / 字段、详情前后关系两组（axis: 'y' 上下叠）；鼠标、键盘照旧走 React Aria
@@ -90,7 +92,7 @@ apps/server/            Cloudflare Worker：auth.ts（Google 登录、会话）�
                         存储层 sql.ts（SqlDb 接口）/ storage.ts（按 STORAGE_BACKEND 选）/ turso.ts（Hrana HTTP）/ d1.ts（D1 绑定 + REST）/ copy.ts（库间全量复制与核对，scripts/copy-storage.ts）、assets.ts（R2 图片）、files.ts（附件 /api/files：要登录、只能读自己的、≤ 50 MB；HEAD 查在不在）、purge.ts（清理没人用的附件文件：推送后即时删 + 每天 cron）、dida.ts（滴答清单 Open API 代理 /api/dida/*，令牌走 x-dida-token、不存、只放只读白名单）、lookup/（在线找资料：tmdb / douban / openlibrary / steam / amap 适配器，Cache API，封面拉进 R2；amap.ts 是餐厅、目的地的高德搜地点和逆地理，Key 在机密 AMAP_KEY）、amap-proxy.ts（高德 JS API 安全密钥代理 /_AMapService/*，机密 AMAP_JS_SECRET）、static-r2.ts
   test/                 单测（fake-turso.ts：node:sqlite 实现的假 Turso；storage.test.ts 用 Miniflare 本地 D1）；e2e/real-turso.test.ts 对真实 Turso（默认跳过）
 .github/workflows/      ci.yml、build.yml
-docs/                   PLAN.md、PRODUCT.md、COPY.md（界面文案）、EXPORT.md（导入导出格式，含附件）、IMPORT-DIDA.md（滴答清单导入字段映射）、DEEPLINKS.md、JOURNAL.md（日记方案与决定）
+docs/                   PLAN.md、PRODUCT.md、COPY.md（界面文案）、EXPORT.md（导入导出格式，含附件）、IMPORT-DIDA.md（滴答清单导入字段映射）、DEEPLINKS.md、JOURNAL.md（日记方案与决定）、MONEY.md（金钱属性、收支类别、成本页）
 .agents/                skills / rules / prompts / memory
 ```
 
@@ -144,6 +146,7 @@ docs/                   PLAN.md、PRODUCT.md、COPY.md（界面文案）、EXPOR
 - 日历与节假日（PLAN「日历」，Rei 2026-11-10）：节假日显示（本机 `holidays`，默认开）和农历（`chineseLunar`，默认关）是两个开关；日期格子、日期标题要显示休 / 班都经 `useLunar(store)`，看 `.any` 决定画不画、`.show` 才画农历，别自己读设置。日历订阅事件只读、不进任务表、不进同步表；订阅列表写入用 `store.insert / update / remove('calendar_sub', …)`。
 - 农历（PLAN「农历」）：日期都存公历，农历只在显示和选择时换算（core `lunar/`，本地查表，别用 `Intl` 的 chinese 历——ICU 有几年初一差一天）；格子小字都走 `useLunar(store).day(d)`（订阅的节日名优先、休 / 班角标），不要自己拼；每年农历重复是 `lunarYearly`（RRULE `RSCALE=CHINESE`）。农历界面显不显示一律用 `useLunarUi()`（本机设置 `chineseLunar` 开着 且 core `isChineseLocale()`，Rei 2026-10-25），新加农历 UI 也要经它；隐藏时 `describeRecurrence(r, { lunar: false, today })`。
 - 滴答清单导入（docs/IMPORT-DIDA.md）：解析、拉取、映射都在 core `dida/`，客户端只做界面；两种来源都先变成 `DidaRow`，再走 `planDida` / `applyDida`，别另写一套写入。任务 id 用滴答清单的 taskId 算（`didaTaskId`），重复导入不出重复任务就靠它，别改算法。令牌只存本机（`lib/dida.ts`），不进同步表、不发给云端库；Worker 代理只转发白名单路径。改菜单栏文字时，要同时改 `menu.rs` 的 `MenuLabels` 和 `lib/app-menu.ts`。
+- 金钱和成本页（docs/MONEY.md）：任务的钱只存 `task.money_cents`（人民币分，正收入负支出，0 当没记），写入走 `store.setTaskMoney`；成本页的数一律从 `store.ledger(period)` 拿，归属日、算不算、归哪个类型的规则都在 core `money-ledger.ts`，别在界面另算。收支类别是普通类型，靠分组「支出」「收入」认（`store.isMoneyCategory`），别按名字认。
 - 演示模式（Rei 2026-11-18，docs/DEMO-MODE.md）：演示数据在单独的演示库（Tauri `mindough-demo.db`、OPFS `/mindough-demo.db`、localStorage 前缀 `mindough:demo:v1:`），生产库不再生成演示数据。开没开看 `lib/demo-mode.ts` 的 `isDemoMode()`（本机 `mindough:demo-mode`，不同步）；演示模式下不同步、不传附件。新加按模式分开的本机状态（草稿之类）用 `modeKey()`；新加会往云端写的后台任务，要在 StoreProvider 里跟同步一样挂在 `live` 上。换模式用 `switchDemoMode`（先存、再重载），别自己改标记。
 - 外链：在 Tauri 里都走 `lib/external.ts`（全局拦截 + `openExternal`），交给系统浏览器打开；不要自己 `window.open` 或另装 opener 调用。
 - 资料 / 人物合并后，并进去的那条变成墓碑并记下 `merged_into`：读任务挂的资料都走 `store.itemOf(task)` / `resolveItemId` / `resolvePersonId`（会顺着 merged_into 找到留下的那条），不要直接 `get('library_item', task.library_item_id)`。

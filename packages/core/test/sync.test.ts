@@ -364,7 +364,8 @@ describe('同步引擎（两台设备 + 假云端）', () => {
     const sql = new SqlAdapter(driver);
     const B = await device(remote, 'devB', { adapter: sql });
     await B.sync();
-    expect(await sql.pendingOutbox()).toHaveLength(0);
+    // 拉下来的行不进 outbox；第一次拉完补的收支类别（2026-12-06，本机写入）照常排着推
+    expect((await sql.pendingOutbox()).filter((e) => e.table !== 'category')).toHaveLength(0);
     const reopened = await Store.open(new SqlAdapter(driver), { deviceId: 'devB' });
     expect(reopened.tasks().map((t) => t.body_md)).toEqual(['从 A 来']);
   });

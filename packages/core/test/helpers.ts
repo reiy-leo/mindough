@@ -57,6 +57,7 @@ export function mkTask(id: string, patch: Partial<Task> = {}): Task {
     mood: null,
     checkin_note: null,
     milestone_id: null,
+    money_cents: null,
     lib_via: null,
     sort: 0,
     created_at: new Date(2026, 0, 1, 8).toISOString(),

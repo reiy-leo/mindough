@@ -45,6 +45,7 @@ export const COLUMNS: { [K in TableName]: Columns<TableMap[K]> } = {
     lib_via: 'text?',
     checkin_note: 'text?',
     milestone_id: 'text?',
+    money_cents: 'int?',
     sort: 'real',
     created_at: 'text',
   },
@@ -436,6 +437,14 @@ CREATE TABLE IF NOT EXISTS "library_link" (
 );
 CREATE INDEX IF NOT EXISTS "library_link_from" ON "library_link" ("from_item");
 CREATE INDEX IF NOT EXISTS "library_link_to" ON "library_link" ("to_item");
+`,
+  },
+  {
+    // Rei 2026-12-06：任务的金钱（task.money_cents，人民币，单位分；正 = 收入，负 = 支出）。可空，老行是空（没记）。docs/MONEY.md
+    version: 26,
+    name: '任务的金钱（task.money_cents）',
+    sql: `
+ALTER TABLE "task" ADD COLUMN "money_cents" INTEGER;
 `,
   },
 ];

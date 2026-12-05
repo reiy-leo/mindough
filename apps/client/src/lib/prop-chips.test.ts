@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PROP_ORDER, addMenuItems, addMenuSections, applicableProps, clearPatch, isPropSet, setProps, unsetProps, type PropTask , canHaveMood, composerChipOrder, checkInNoteShown } from './prop-chips';
+import { PROP_ORDER, PROP_SECTION, addMenuItems, addMenuSections, applicableProps, clearPatch, isPropSet, setProps, unsetProps, type PropTask , canHaveMood, composerChipOrder, checkInNoteShown } from './prop-chips';
 
 const base: PropTask = {
   completion_mode: 'once',
@@ -42,10 +42,10 @@ describe('属性胶囊：默认值判定（Rei 2026-10-25 方案 A）', () => {
 
 describe('「+」菜单：列出没设的属性', () => {
   it('什么都没设：没日期时不能提醒，所以不列提醒', () => {
-    expect(unsetProps(t())).toEqual(['date', 'mode', 'repeat', 'group', 'refs', 'category', 'mood']);
+    expect(unsetProps(t())).toEqual(['date', 'mode', 'repeat', 'group', 'refs', 'category', 'mood', 'money']);
   });
   it('有日期就能加提醒', () => {
-    expect(unsetProps(t({ scheduled_date: '2026-10-16' }))).toEqual(['mode', 'repeat', 'remind', 'group', 'refs', 'category', 'mood']);
+    expect(unsetProps(t({ scheduled_date: '2026-10-16' }))).toEqual(['mode', 'repeat', 'remind', 'group', 'refs', 'category', 'mood', 'money']);
   });
   it('挂了资料：菜单里不再有「资料」（详情里资料下面有自己的「添加资料」）', () => {
     expect(unsetProps(t(), { refs: 1 })).not.toContain('refs');
@@ -81,7 +81,7 @@ describe('清除回默认', () => {
 
 describe('「+」菜单里的附件（Rei 2026-10-25）', () => {
   it('能加附件时「附件」排在心情后面', () => {
-    expect(addMenuItems(t(), {}, true)).toEqual(['date', 'mode', 'repeat', 'group', 'refs', 'category', 'mood', 'attachment']);
+    expect(addMenuItems(t(), {}, true)).toEqual(['date', 'mode', 'repeat', 'group', 'refs', 'category', 'mood', 'money', 'attachment']);
     expect(addMenuItems(t(), {}, false)).toEqual(unsetProps(t()));
   });
   it('属性都设了，菜单里还剩「附件」，「+」不藏', () => {
@@ -124,7 +124,7 @@ describe('「+」菜单分三组（Rei 2026-11-11）', () => {
     expect(addMenuSections(t({ scheduled_date: '2026-10-16' }), {}, true)).toEqual([
       ['mode', 'repeat', 'remind'],
       ['group', 'refs', 'category'],
-      ['mood', 'attachment'],
+      ['mood', 'money', 'attachment'],
     ]);
   });
   it('项目设过就不在菜单里，资料那组换成里程碑、资料、类型（里程碑只给项目里的任务，Rei 2026-11-13）', () => {
@@ -134,7 +134,7 @@ describe('「+」菜单分三组（Rei 2026-11-11）', () => {
     expect(addMenuSections(t({ scheduled_date: '2026-10-16', category_id: 'c' }), { refs: 1 }, true)).toEqual([
       ['mode', 'repeat', 'remind'],
       ['group'],
-      ['mood', 'attachment'],
+      ['mood', 'money', 'attachment'],
     ]);
   });
   it('没有日期这一项（重复任务）就跳过它，空组不出', () => {
@@ -179,7 +179,7 @@ describe('打卡描述做成属性（Rei 2026-11-13 07:25「在属性dropdown中
   it('没附件时也在第 3 组；心情、打卡描述同时在时心情在前', () => {
     expect(addMenuSections(habit, {}, false, true).at(-1)).toEqual(['checkin_note']);
     const order = addMenuItems(t(), {}, true, true);
-    expect(order.slice(order.indexOf('mood'))).toEqual(['mood', 'checkin_note', 'attachment']);
+    expect(order.slice(order.indexOf('mood'))).toEqual(['mood', 'money', 'checkin_note', 'attachment']);
   });
   it('属性都设了，菜单里还剩打卡描述，「+」不藏', () => {
     const full = t({ completion_mode: 'count', recurrence: 'FREQ=DAILY', category_id: 'c', remind_time: '09:00', group_id: 'g', milestone_id: 'm' });
@@ -197,7 +197,7 @@ describe('里程碑（Rei 2026-11-13「这个属性只有项目中可以设置�
   it('不在项目里：没有里程碑这一项；在项目里：「+」菜单项目后面就是里程碑', () => {
     expect(applicableProps(t())).not.toContain('milestone');
     expect(applicableProps(t({ group_id: 'g' }))).toContain('milestone');
-    expect(unsetProps(t({ group_id: 'g' }))).toEqual(['date', 'mode', 'repeat', 'milestone', 'refs', 'category', 'mood']);
+    expect(unsetProps(t({ group_id: 'g' }))).toEqual(['date', 'mode', 'repeat', 'milestone', 'refs', 'category', 'mood', 'money']);
   });
   it('设了显示胶囊，排在项目后面；挂的里程碑对不上项目（counts.milestone = false）当没设', () => {
     const task = t({ group_id: 'g', milestone_id: 'm', scheduled_date: '2026-11-13' });
@@ -207,5 +207,19 @@ describe('里程碑（Rei 2026-11-13「这个属性只有项目中可以设置�
   it('清除里程碑只改 milestone_id；清除项目连里程碑一起清（撤销时一起放回）', () => {
     expect(clearPatch('milestone')).toEqual({ milestone_id: null });
     expect(clearPatch('group')).toEqual({ group_id: null, milestone_id: null });
+  });
+});
+
+describe('金钱（Rei 2026-12-06，docs/MONEY.md）', () => {
+  it('同心情只给普通任务，排在心情后面、第 3 组；记了就是胶囊，清掉回 null', () => {
+    expect(applicableProps(t())).toContain('money');
+    expect(applicableProps(t({ recurrence: 'FREQ=DAILY' }))).not.toContain('money');
+    expect(applicableProps(t({ completion_mode: 'countdown' }))).not.toContain('money');
+    expect(setProps(t({ money_cents: -3550 } as never))).toContain('money');
+    expect(unsetProps(t({ money_cents: 100 } as never))).not.toContain('money');
+    // 以前记过的重复任务：照样显示，能清掉
+    expect(setProps(t({ recurrence: 'FREQ=DAILY', money_cents: -1 } as never))).toContain('money');
+    expect(clearPatch('money')).toEqual({ money_cents: null });
+    expect(PROP_SECTION.money).toBe(3);
   });
 });

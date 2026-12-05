@@ -230,3 +230,70 @@
 .pchip-mood .pchip-icon .mood-icon {
   display: block;
 }
+
+/* ───────── 金钱（Rei 2026-12-06，docs/MONEY.md）：支出红、收入绿，用现成的 --danger / --success（三皮肤 × 亮暗各有一套） ───────── */
+.pchip-wrap.is-money-out .pchip-icon,
+.pchip-wrap.is-money-out .pchip-text {
+  color: var(--danger);
+}
+.pchip-wrap.is-money-in .pchip-icon,
+.pchip-wrap.is-money-in .pchip-text {
+  color: var(--success);
+}
+.pchip-money .pchip-text,
+.money-input .input,
+.money-preview {
+  font-variant-numeric: tabular-nums;
+}
+.money-editor {
+  min-width: 240px;
+}
+.money-editor .segmented {
+  align-self: stretch;
+}
+.money-editor .segmented-item {
+  flex: 1;
+}
+.money-input {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.money-input-sign {
+  position: absolute;
+  left: 10px;
+  color: var(--text-2);
+  pointer-events: none;
+}
+.money-input .input {
+  padding-left: 26px;
+  /* 16px：iOS 上小于这个会自动放大页面 */
+  font-size: 16px;
+}
+.money-input.is-invalid .input {
+  border-color: var(--danger);
+}
+.money-preview.is-expense,
+.money-preview.is-invalid {
+  color: var(--danger);
+}
+.money-preview.is-income {
+  color: var(--success);
+}
+.money-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+.money-actions .date-clear {
+  margin-left: 0;
+  margin-right: auto;
+}
+/* 新建面板的金钱胶囊（TaskComposer PropChip） */
+.prop-chip .money-out {
+  color: var(--danger);
+}
+.prop-chip .money-in {
+  color: var(--success);
+}

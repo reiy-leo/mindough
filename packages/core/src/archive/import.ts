@@ -27,6 +27,7 @@ import { categoryFromCheckin, fillCategory } from '../categories';
 import { formerBuiltinCategory } from '../seed/builtin-checkin-categories';
 import { cleanMilestoneName } from '../milestone';
 import { cleanRole } from '../library-link';
+import { normalizeMoneyCents } from '../money-ledger';
 import {
   COMPLETION_MODES,
   TASK_STATUSES,
@@ -649,6 +650,11 @@ export function planImport(store: Store, input: readonly ArchiveFile[], opts: Im
       pinned_at: iso(fm.pinned) ?? null,
       mood: isMoodId(fm.mood) ? fm.mood : null,
       checkin_note: str(fm.checkin_note)?.trim() || null,
+      // 金钱（v26）：单位元，换成分；认不出、0 当没记
+      money_cents: (() => {
+        const yuan = num(fm.money);
+        return yuan === null || yuan === undefined ? null : normalizeMoneyCents(Math.round(yuan * 100));
+      })(),
       // 里程碑：要是这件任务所在项目的（这次导入里的，或库里已有的）
       milestone_id: (() => {
         const mid = isId(fm.milestone) ? fm.milestone.trim() : null;

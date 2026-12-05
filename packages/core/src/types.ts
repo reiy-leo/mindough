@@ -201,6 +201,12 @@ export interface Task extends BaseRow {
    * 项目变了当成清掉（见 Store.applyRemote）。SQLite 迁移 v24。
    */
   milestone_id?: string | null;
+  /**
+   * 金钱（Rei 2026-12-06「添加一个"金钱"属性，正数表示挣了多少，负数表示花了多少」，docs/MONEY.md）：人民币，单位是分（整数），
+   * 正数 = 收入，负数 = 支出，空 = 没记（0 也当没记）。只给普通任务（同心情：不重复、不是倒数日），以前记过的照样显示、能清掉。
+   * 侧栏「持续 → 成本」按它汇总（money-ledger.ts）。老客户端不认这一列，推上来的行没有它：沿用本机的值（见 Store.applyRemote）。SQLite 迁移 v26。
+   */
+  money_cents?: number | null;
   sort: number;
   created_at: Timestamp;
 }

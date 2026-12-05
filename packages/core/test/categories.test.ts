@@ -9,6 +9,9 @@ import { CategoryDeleteError, fillCategory, normCategoryName, planCategoryMerges
 import type { Category, CheckInCategory, Group } from '../src/types';
 import { mkTask, withFormerCategories } from './helpers';
 import { NodeSqliteDriver, TursoNodeDriver } from './sql-drivers';
+import { MONEY_CATEGORY_GROUPS } from '../src/seed/money-categories';
+
+const isMoneySeed = (id: string) => id in MONEY_CATEGORY_GROUPS;
 
 const OLD = '0000000000005-0000-old';
 const cat = (id: string, name: string, extra: Partial<Category> = {}): Category =>
@@ -87,8 +90,9 @@ describe('打开旧数据时合并（localStorage / 内存）', () => {
 
   it('同名并成一个、引用改写、保留图标颜色，数量对', async () => {
     const s = await Store.open(await legacy(), { deviceId: 'dev1' });
-    // 原来内置的 27 个 + 内置 4 个（置顶、收藏、紧急、重要，2026-11-12）+ Reading + 家（工作、健身、reading 并掉了）
-    expect(s.categories(true)).toHaveLength(33);
+    // 原来内置的 27 个 + 内置 4 个（置顶、收藏、紧急、重要，2026-11-12）+ Reading + 家（工作、健身、reading 并掉了）；
+    // 老库打开还会补收支类别（2026-12-06，money-categories.ts），这里不算它们
+    expect(s.categories(true).filter((c) => !isMoneySeed(c.id))).toHaveLength(33);
     expect(s.categories(true).filter((c) => normCategoryName(c.name) === '工作')).toHaveLength(1);
     // 项目改指留下的
     expect(s.get('group', 'g-work')!.category_id).toBe(BUILTIN_CATEGORY_IDS.work);
@@ -144,7 +148,7 @@ describe('SQLite 迁移 v11', () => {
       expect(s.get('group', 'g1')!.category_id).toBe(BUILTIN_CATEGORY_IDS.sport);
       expect(s.category('01900000-0000-7000-8000-00000000a5b1')?.id).toBe(BUILTIN_CATEGORY_IDS.sport);
       expect(s.category('pc-home')).toMatchObject({ icon: '', hidden: false, builtin: false, merged_into: null });
-      expect(s.categories(true)).toHaveLength(32);
+      expect(s.categories(true).filter((c) => !isMoneySeed(c.id))).toHaveLength(32);
       await s.flush();
       // 重开读回的一样
       const again = await Store.open(new SqlAdapter(d), { deviceId: 'dev1' });

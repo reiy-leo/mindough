@@ -9,6 +9,7 @@ import type { CheckInKind, FieldValue, Task } from '../types';
 import { BUILTIN_TYPE_IDS as T } from './builtin-types';
 // 演示数据按生成时的界面语言写（tr）；选项值（电影 / 剧集 / 晚餐 / PC（Steam））是数据，保持中文原样，显示时再翻译。
 import { BUILTIN_CHECKIN_CATEGORY_IDS } from './builtin-checkin-categories';
+import { MONEY_CATEGORY_IDS as M } from './money-categories';
 
 import { tr } from '../i18n';
 
@@ -50,6 +51,8 @@ export function seedDemo(store: Store): void {
     const asset = (url: string, w: number, h: number) =>
       store.insert('asset', { sha256: '', mime: 'image/svg+xml', width: w, height: h, r2_key: null, url }).id;
 
+    // 收支类别（Rei 2026-12-06，docs/MONEY.md）：演示库也带上，下面几件琐事记了钱
+    store.ensureMoneyCategories();
     // 分类
     // 类型（和打卡共用一套）：「工作」是内置的，直接用
     const life = store.createCategory(tr('生活'), 'home', '#34c759');
@@ -173,9 +176,16 @@ export function seedDemo(store: Store): void {
     });
 
     // 琐事（时间线）
-    const c1 = task(tr('买牙膏和洗衣液'), { scheduled_date: d(0) });
-    const c2 = task(tr('交水电费'), { scheduled_date: d(-1) });
-    done(tr('牙医复诊'), 3, { scheduled_date: d(-3) });
+    const c1 = task(tr('买牙膏和洗衣液'), { scheduled_date: d(0), money_cents: -4580, category_id: M.shopping });
+    const c2 = task(tr('交水电费'), { scheduled_date: d(-1), money_cents: -23650, category_id: M.housing });
+    done(tr('牙医复诊'), 3, { scheduled_date: d(-3), money_cents: -38000, category_id: M.medical });
+    // 金钱（成本页）：几笔收入、支出，日期散在这个月和上个月
+    done(tr('发工资'), 5, { scheduled_date: d(-5), money_cents: 1580000, category_id: M.salary });
+    done(tr('季度奖金到账'), 36, { scheduled_date: d(-36), money_cents: 500000, category_id: M.bonus });
+    done(tr('打车去机场'), 2, { scheduled_date: d(-2), money_cents: -8600, category_id: M.transport });
+    done(tr('和小林看电影'), 6, { scheduled_date: d(-6), money_cents: -12000, category_id: M.entertainment });
+    done(tr('午饭：牛肉面'), 0, { money_cents: -2800, category_id: M.food });
+    done(tr('基金分红'), 20, { scheduled_date: d(-20), money_cents: 32050, category_id: M.investment });
     done(tr('取快递（门口丰巢）'), 1, { scheduled_date: d(-1) });
     const broadband = closed(tr('退掉旧宽带（房东说网络随房子留下）'), 1, { scheduled_date: d(-1) });
     const c3 = closed(tr('去超市买菜（改成网上下单了）'), 0, { scheduled_date: d(0), done_at: new Date(now.getTime() - 3600_000).toISOString() });
@@ -187,6 +197,8 @@ export function seedDemo(store: Store): void {
       type_id: T.restaurant,
       type_data: { name: tr('胡同里的炸酱面'), address: tr('东城区某胡同 12 号') },
       scheduled_date: d(4),
+      money_cents: -6800,
+      category_id: M.food,
     });
     const trip = task(tr('## 行程\n- 岚山\n- 东福寺\n\n## 待办\n- [ ] 订酒店\n- [ ] 换日元'), {
       type_id: T.travel,

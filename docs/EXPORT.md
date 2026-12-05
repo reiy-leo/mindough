@@ -93,6 +93,7 @@ checkins:
 | `mood` | mood | 心情 id（happy、tired…，同日记），记了才写；导入时认不出的值当没记（2026-11-08，v19） |
 | `checkin_note` | checkin_note | 打卡描述（纯文字，可多行），写了才写；只有打卡有（2026-11-13，v23） |
 | `milestone` | milestone_id | 里程碑 id（后面注释写里程碑名），设了才写；导入时要是这件任务所在项目的里程碑，对不上就当没设（2026-11-13，v24） |
+| `money` | money_cents | 金钱，单位元（人民币），正数是收入，负数是支出，最多两位小数（如 `-35.5`、`2000`），记了才写；导入时换成分，认不出、0 当没记（v26，见 MONEY.md） |
 | `sort` | sort | |
 | `people` | task_person | 人物 id 列表 |
 | `after` | dependency（FS） | **先做完这些**：前置任务的 id；后续不用写，从对方文件的 after 推出来 |

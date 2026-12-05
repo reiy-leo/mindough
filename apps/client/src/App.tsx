@@ -4,7 +4,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { DemoModeBadge } from './components/DemoMode';
 import { isDemoMode } from './lib/demo-mode';
 import { Dialog, Heading, Modal, ModalOverlay, Button as RacButton } from 'react-aria-components';
-import { Calendar, CalendarCheck2, CalendarClock, CircleCheck, ChevronRight, Hourglass, Library, MoreHorizontal, NotebookPen, Search, Settings, Inbox, Shapes, Sun, Tags, X, type LucideIcon } from 'lucide-react';
+import { Calendar, CalendarCheck2, CalendarClock, CircleCheck, ChevronRight, Hourglass, Library, MoreHorizontal, NotebookPen, Search, Settings, Inbox, Shapes, Sun, Tags, Wallet, X, type LucideIcon } from 'lucide-react';
 import { href, navigate, parseHash, useRoute, type Route, type SettingsSection } from './lib/router';
 import { dayItems } from './lib/myday-items';
 import { openSettingsWindow } from './lib/windows';
@@ -37,6 +37,7 @@ import { SettingsPage } from './pages/Settings';
 import { JournalPage } from './pages/Journal';
 import { CategoriesPage } from './pages/Categories';
 import { DonePage } from './pages/Done';
+import { CostPage } from './pages/Cost';
 import { SearchPage } from './pages/Search';
 import { TaskDetail } from './components/task/TaskDetail';
 import { DetailPane } from './components/task/DetailPane';
@@ -100,7 +101,8 @@ interface NavItem {
  * 「人物」入口删掉（Rei 2026-10-26 18:54「侧边栏的：管理-人物入口删掉」）：人物页、#/people、深链、⌘K 都照旧，从资料库标签条「人物」进。
  * 放进侧边栏的库（Rei 2026-10-26 18:55「资料库中，任何一个资料库都可以“在侧边栏显示”，“取消在侧边栏显示”」）：
  *   排在「资料库」下面，按资料库顺序；存同步偏好（core LIBRARY_SIDEBAR_PREF），所以这一节由 navSections(store) 现算。
- * 「持续」（Rei 2026-10-26「把倒数日从“打卡”中拆出来单独一个侧边栏入口，把打卡、倒数日、日记放在另一个section：持续」）：打卡、倒数日、日记。
+ * 「持续」（Rei 2026-10-26「把倒数日从“打卡”中拆出来单独一个侧边栏入口，把打卡、倒数日、日记放在另一个section：持续」）：打卡、倒数日、日记，
+ *   2026-12-06 加了「成本」（收支汇总）。
  */
 interface NavSection {
   id: 'today' | 'plan' | 'ongoing' | 'library';
@@ -134,6 +136,8 @@ const NAV_SECTIONS: NavSection[] = [
       { page: 'countdown', get label() { return tr('倒数日'); }, icon: Hourglass, match: ['countdown'] },
       // 日记：手机标签栏第四项（Rei 2026-11-10；以前在「更多」里）
       { page: 'journal', get label() { return tr('日记'); }, icon: NotebookPen, match: ['journal'] },
+      // 成本（Rei 2026-12-06「在侧边栏持续添加一个"成本"」，docs/MONEY.md）：排在日记后面
+      { page: 'cost', get label() { return trc('导航', '成本'); }, icon: Wallet, match: ['cost'] },
     ],
   },
   {
@@ -204,7 +208,7 @@ const SETTINGS: NavItem = { page: 'settings', get label() { return tr('设置');
 const SEARCH: NavItem = { page: 'search', get label() { return tr('搜索'); }, icon: Search, match: ['search'] };
 /** 有任务列表的页面：宽屏上右列常驻（没选中时是空状态）；别的页面（日记、资料库、设置…）只在打开任务时才出现右列。
  *  项目总览页（groups）只有项目卡片，不算（Rei 2026-11-11「项目列表页 不显示任务详情侧边栏」，详情走浮层，见 detailInModal）。 */
-const LIST_PAGES: Route['page'][] = ['myday', 'backlog', 'agenda', 'group', 'doable', 'checkin', 'countdown', 'done'];
+const LIST_PAGES: Route['page'][] = ['myday', 'backlog', 'agenda', 'group', 'doable', 'checkin', 'countdown', 'done', 'cost'];
 const COLLAPSED_KEY = 'mindough:nav_collapsed';
 
 function useCollapsed() {
@@ -478,6 +482,8 @@ const Page = memo(function Page({ route }: { route: Route }) {
       return <CountdownsPage />;
     case 'journal':
       return <JournalPage {...(route.date ? { date: route.date } : {})} />;
+    case 'cost':
+      return <CostPage />;
     case 'settings':
       return <SettingsPage {...(route.section ? { section: route.section } : {})} />;
     case 'types':

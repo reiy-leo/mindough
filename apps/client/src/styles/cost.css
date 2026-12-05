@@ -1,0 +1,236 @@
+/* ───────── 成本页（Rei 2026-12-06，pages/Cost.tsx，docs/MONEY.md）─────────
+   结构样式，只用令牌变量；支出红 --danger、收入绿 --success（三皮肤 × 亮暗各有一套）。 */
+.money-out {
+  color: var(--danger);
+}
+.money-in {
+  color: var(--success);
+}
+.cost-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.cost-page > .section {
+  margin-top: 0;
+}
+.cost-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+.cost-nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.cost-period {
+  min-width: 0;
+  padding: 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.cost-today {
+  margin-left: var(--space-2);
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  outline: none;
+  white-space: nowrap;
+}
+.cost-today[data-hovered] {
+  background: var(--surface-hover);
+}
+.cost-today[data-focus-visible] {
+  box-shadow: var(--focus);
+}
+.cost-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.cost-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: var(--radius-card, 12px);
+  background: var(--surface-2);
+}
+.cost-tile-label {
+  font-size: 12px;
+  color: var(--text-2);
+}
+/* 金额不截断：放不下就在数字中间折行（大额也看得全） */
+.cost-tile-value {
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.cost-groups {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cost-group + .cost-group {
+  border-top: 1px solid var(--border);
+}
+.cost-group-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 6px;
+  border: 0;
+  border-radius: var(--radius-ctl);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+}
+.cost-group-head[data-hovered] {
+  background: var(--surface-hover);
+}
+.cost-group-head[data-focus-visible] {
+  box-shadow: var(--focus);
+}
+.cost-cat-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+.cost-group-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.cost-group-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.cost-group-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cost-group-count {
+  flex: none;
+}
+.cost-group-amount {
+  flex: none;
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.cost-share {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--surface-2);
+}
+.cost-share-fill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--text-3);
+}
+.cost-chevron {
+  flex: none;
+  color: var(--text-3);
+  transition: transform 0.15s var(--ease);
+}
+.cost-group.is-open .cost-chevron {
+  transform: rotate(180deg);
+}
+.cost-tasks {
+  margin: 0 0 var(--space-2) 38px;
+}
+.cost-task-amount {
+  flex: none;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* 手机：三格并排放不下大额，改成上下三行（名字在左、金额在右）；切换和翻页上下排 */
+[data-layout='mobile'] .cost-summary {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  overflow: hidden;
+  border-radius: var(--radius-card, 12px);
+  background: var(--surface-2);
+}
+[data-layout='mobile'] .cost-tile {
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 10px 14px;
+  border-radius: 0;
+  background: transparent;
+}
+[data-layout='mobile'] .cost-tile + .cost-tile {
+  border-top: 1px solid var(--border);
+}
+[data-layout='mobile'] .cost-tile-label {
+  flex: none;
+  font-size: 14px;
+}
+[data-layout='mobile'] .cost-tile-value {
+  min-width: 0;
+  font-size: 17px;
+  text-align: right;
+}
+[data-layout='mobile'] .cost-bar {
+  flex-direction: column;
+  align-items: stretch;
+}
+[data-layout='mobile'] .cost-bar .segmented {
+  display: flex;
+}
+[data-layout='mobile'] .cost-bar .segmented-item {
+  flex: 1;
+  justify-content: center;
+}
+[data-layout='mobile'] .cost-nav {
+  justify-content: space-between;
+}
+[data-layout='mobile'] .cost-tasks {
+  margin-left: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cost-chevron {
+    transition: none;
+  }
+}

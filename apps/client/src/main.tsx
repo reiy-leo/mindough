@@ -35,6 +35,7 @@ import './styles/journal.css';
 import './styles/attachments.css';
 import './styles/lunar.css';
 import './styles/prop-chips.css';
+import './styles/cost.css';
 import './styles/settings.css';
 import './styles/project.css';
 import './styles/multi-type.css';

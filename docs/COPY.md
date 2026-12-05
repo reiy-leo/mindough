@@ -60,6 +60,9 @@
 | 重新打开 | — | 重复任务上叫「恢复打卡」 |
 | 项目 | 组（2026-10-25 以前的叫法）、分组 | Rei 2026-10-25「groups更改成projects」，问中文要不要一起改时答「要都要改」：界面上原来叫「组」的地方都改叫「项目」（侧边栏、页面标题、属性胶囊、选择器、空状态、搜索面板（⌘F）、导入导出说明）。代码、数据库、深链接里还是 group（`#/groups`、`mindough://view/groups`；`#/projects`、`view/projects` 是别名）。注意：资料库里有个内置的「项目」库（项目库），两者同名，界面上靠位置区分 |
 | 里程碑 | 阶段、Milestone、节点 | Rei 2026-11-13 项目里程碑（10:09 Rei 定叫「里程碑」，不叫「阶段」）：项目里任务的一个属性，每个项目一张自己的列表（docs/MILESTONE.md）。胶囊、「+」菜单、分区菜单（「按里程碑」「没有里程碑」）、下拉里（「新建里程碑“xxx”」「清除里程碑」）都叫「里程碑」。英文 Milestone |
+| 金钱 | 金额、钱、记账、收支 | 任务的属性（docs/MONEY.md）：只记人民币，正数是收入，负数是支出。「+」菜单第 3 组心情后面，图标 Lucide wallet。胶囊写「−¥35.50」「+¥2,000」，读屏「支出 ¥35.50」「收入 ¥2,000」。弹层上面两个按钮「支出 / 收入」（读屏「收支」），输入框读屏「金额（元）」，占位「0.00」；下面一行没填时「只记人民币。正数是收入，负数是支出。」，认不出时「看不懂这个金额，只填数字就行」；按钮「清除」「完成」。资料库「好物」的价格字段叫「金额」，和这个不是一回事，别混 |
+| 成本（导航 / 页面） | 账本、记账、财务、收支统计 | 侧边栏「持续」最后一项（`trc('导航', '成本')`，英文 Costs），路由 `#/cost`。顶上「日 / 周 / 月 / 年」（读屏「按什么时段看」），左右箭头「上一段」「下一段」（组读屏「翻页」），翻走后的回来按钮「今天 / 本周 / 本月 / 今年」。三格「支出」「收入」「结余」；两段「支出」「收入」，段头「N 笔」，组行「医疗 1 笔」+ 金额，占比条读屏「占 N%」，没类型的组叫「未分类」。区域读屏「{period}的收支」。空状态「这段时间没有收支」+「在任务详情的「+」里选「金钱」，记下花了多少、挣了多少。」 |
+| 收支类别 | 记账分类、账目类型 | 类型里的两个分组「支出」「收入」（语境 `类型分组|支出`）和里面的 13 个类型。支出：餐饮、交通、购物、居住、娱乐、医疗、教育、人情、其他支出；收入：工资、奖金、理财收益、其他收入。英文 Dining、Transport、Shopping、Housing、Entertainment、Medical、Education、Gifts & Social、Other Expenses、Salary、Bonus、Investment Income、Other Income。界面上只叫「类型」，「收支类别」是文档里的说法 |
 | 不放进项目 | 不分组（琐事） | 项目选择里的空选项 |
 | 编辑… · 解散项目… · 删除项目… | 重命名 / 更换图标 / 移除项目 / 归档项目 | 项目的 ··· 菜单（Rei 2026-11-01，读屏名「项目操作」）：项目页右上角、项目卡片右上角、侧栏那一项右键，三处一样，顺序 编辑… ｜ 在侧边栏显示 ｜ 解散项目… · 删除项目…（红色）。「编辑…」打开面板「编辑项目」：图标 + 名字输入框（读屏「项目名字」）+ 图标选择 +「出现在我的一天」开关，按钮「保存」。新建项目用同一个面板，标题「新建项目」、按钮「创建」，没有开始、结束、类型、默认资料库（Rei 2026-11-02）。项目页左上角：图标按钮读屏「换图标」，名字按钮读屏「改名：X」。解散确认：标题「解散「X」？」，正文「项目没了，里面的 N 件任务都留着：没日期的回到待安排，有日期的还在那一天。」（没任务「项目里没有任务，解散后项目就没了。」），按钮「解散」，提示「已解散「X」」+「撤销」。删除确认：标题「删除「X」？」，正文「项目和里面的 N 件任务会一起删掉。只想留下任务，就选「解散项目」。」（没任务「项目里没有任务，删掉的只有项目本身。」），红色按钮「删除」，提示「已删除「X」」+「撤销」。英文 Edit… / Dissolve Project… / Delete Project…，Edit Project，Dissolve “X”?，Delete “X”? |
 | 和谁有关 | 关联人物 | |
@@ -253,6 +256,8 @@
 | 时间轴（导航 / 页面，2026-11-10 前） | Timeline | 侧栏「计划 → 时间轴」（2026-11-02 前叫「列表」，2026-11-10 换成日历）。项目页视图里也有「时间轴」（甘特图），英文同样是 Timeline；项目里的视图「列表」还是 List |
 | 项目 | Projects / Project | 导航复数，属性单数（2026-10-25 由 Groups / Group 改来）；「不放进项目」= No Project；「新建项目」= New Project；项目面板的开关「出现在我的一天」= Show in My Day |
 | 里程碑 | Milestone | 项目里任务的属性（2026-11-13）；分区「按里程碑」= By Milestone，「没有里程碑」= No milestone；按钮「清除里程碑」= Clear Milestone |
+| 金钱 | Money | 胶囊读屏 Expense {amount} / Income {amount}；按钮 Expense or income 组里 Expenses / Income；输入框 Amount (CNY)；提示 Amounts are in CNY. Positive is income, negative is an expense.；认不出 Can’t read that amount. Just type a number. |
+| 成本（导航 / 页面） | Costs | 三格 Expenses / Income / Balance；Day / Week / Month / Year，This Year；Period、Change period；空状态 No income or expenses in this period；{n} entry / entries；{pct}% of total |
 | 看板 / 时间轴 / 任务链（项目页视图） | Board / Timeline / Task Chain | 菜单项；「视图：X」= View: X；排序 Sort by：Default order / Created / Modified / Start date / Due date，Ascending / Descending；时间轴缩放 Day / Week / Month；「单独的任务 N」= Standalone tasks N；「未定时间 N」= No date N（2026-10-26） |
 | 任务链 | Task Chain | 开关文字（Title Case）；读屏名 “Task Chain: show every step before and after this one”；「已完成 N / 共 M」= “N of M done”；每一步的时间：Done Today / Done Yesterday / Done 3 Days Ago / Done Sep 1、Today / Tomorrow / In 5 Days / 2 Days Overdue / Nov 30、No Date（Title Case）；「N 件」= 1 task / N tasks；「这件」= This task；「接在 X 后面」= After “X” |
 | 显示活动图 / 隐藏活动图 | Show Activity / Hide Activity | 打卡卡片左上角圆点的提示和读屏名（Title Case，2026-10-25） |

@@ -2,14 +2,14 @@ import type { Route } from './router';
 
 /** 中间列不放页头的页面（Rei 2026-10-26；打卡页 2026-11-10、日历页、项目列表页、倒数日页、资料库页和类型页 2026-11-12 去掉页头；已完成、设置 2026-11-12 09:41 手机也去掉）。
  *  日记 2026-11-15 起也有顶栏这一行：左边放抽屉按钮。「更多」页 2026-11-15 删了（#/more 打开就回我的一天并拉出抽屉）。 */
-export const HEADERLESS_PAGES: Route['page'][] = ['myday', 'backlog', 'doable', 'checkin', 'agenda', 'groups', 'countdown', 'journal', 'library', 'people', 'types', 'done', 'settings'];
+export const HEADERLESS_PAGES: Route['page'][] = ['myday', 'backlog', 'doable', 'checkin', 'agenda', 'groups', 'countdown', 'journal', 'cost', 'library', 'people', 'types', 'done', 'settings'];
 
 /**
  * 有抽屉按钮的页：底栏、侧栏能直接进的页（Rei 2026-11-15「手机端导航改版」），加上项目详情页（2026-11-16 17:31「项目页也要添加侧边栏按钮」，
  * 放进侧边栏的项目从抽屉直接进，页里又没有「返回」）。点了从左边拉出侧栏。
  * 任务详情、资料 / 人物详情、设置子页这些有「返回」的二级页不放；搜索页顶上是搜索框，也不放。
  */
-export const DRAWER_PAGES: Route['page'][] = ['myday', 'backlog', 'doable', 'agenda', 'groups', 'group', 'checkin', 'countdown', 'journal', 'library', 'people', 'types', 'done', 'settings'];
+export const DRAWER_PAGES: Route['page'][] = ['myday', 'backlog', 'doable', 'agenda', 'groups', 'group', 'checkin', 'countdown', 'journal', 'cost', 'library', 'people', 'types', 'done', 'settings'];
 
 /**
  * 抽屉按钮放在页面自己第一行最左边、不在顶栏的页（Rei 2026-11-16 17:33「抽屉按钮单独占了一行……放在同一行」）：

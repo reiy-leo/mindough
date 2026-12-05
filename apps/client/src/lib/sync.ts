@@ -153,7 +153,11 @@ export function bindSync(store: Store): () => void {
   const apply = () => {
     const a = getAccount();
     if (a.status === 'in') void startFor(store, a.user.email.toLowerCase());
-    else if (a.status === 'out' || a.status === 'unavailable') void stopSync();
+    else if (a.status === 'out' || a.status === 'unavailable') {
+      void stopSync();
+      // 没登录就不会有第一次同步：收支类别在这里补（Rei 2026-12-06，core Store.seedMoneyCategoriesOnce，本机只补一次）
+      void store.seedMoneyCategoriesOnce('local').catch(() => {});
+    }
     // loading / offline：保持现状
   };
   apply();

@@ -1,11 +1,12 @@
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { Button as RacButton } from 'react-aria-components';
-import { Bell, CalendarDays, CircleHelp, CornerDownRight, Library, Link2, Milestone as MilestoneIcon, Shapes, Smile, Sparkles, Tag, X } from 'lucide-react';
+import { Bell, CalendarDays, CircleHelp, CornerDownRight, Library, Link2, Milestone as MilestoneIcon, Shapes, Smile, Sparkles, Tag, Wallet, X } from 'lucide-react';
 import { MoodIcon } from '../journal/MoodIcon';
 import { MoodGrid } from '../journal/MoodGrid';
 import { canHaveMood, composerChipOrder, type ComposerChipId } from '../../lib/prop-chips';
+import { MoneyEditor } from './MoneyEditor';
 import { PLAIN_TYPE_ID, canRemind, findEpisode, firstLine, formatEpisode, formatTaskDate, formatTaskDateRange, formatTaskTime, normalizeRange, shouldJoinMyDay, hasLibrary, isPersonLibrary, taskFieldsFor, type CompletionMode, type FieldDef, type FieldValue, type LibraryEntry, type NewTaskInput, type Store, type Task, type TaskType } from '@mindough/core';
-import { itemTaskBody, moodLabel, newCountConfig, normalizeCountdownRepeat, shownFields } from '@mindough/core';
+import { formatSignedCny, itemTaskBody, moodLabel, newCountConfig, normalizeCountdownRepeat, shownFields } from '@mindough/core';
 import { useStore } from '../../store/StoreProvider';
 import { useUi } from '../../lib/ui';
 import { useSettings } from '../../lib/settings';
@@ -88,6 +89,8 @@ interface Draft extends CompletionValue {
   epIgnored: boolean;
   /** 心情（Rei 2026-11-08）：日记心情同一套 id，只给普通任务。 */
   mood: string | null;
+  /** 金钱（Rei 2026-12-06）：人民币分，正收入负支出，只给普通任务（同心情）。 */
+  money: number | null;
 }
 
 function initialDraft(store: Store, d: NewTaskInput, people: readonly string[]): Draft {
@@ -126,6 +129,7 @@ function initialDraft(store: Store, d: NewTaskInput, people: readonly string[]):
     related: [],
     epIgnored: false,
     mood: d.mood ?? null,
+    money: d.money_cents ?? null,
   };
 }
 
@@ -271,6 +275,7 @@ function Composer() {
       remind_time: remindable ? d.remindTime : null,
       time_zone: d.timeZone,
       mood: canHaveMood({ recurrence: d.recurrence, completion_mode: d.completion_mode }) ? d.mood : null,
+      money_cents: canHaveMood({ recurrence: d.recurrence, completion_mode: d.completion_mode }) ? d.money : null,
     };
     const t = req.after ? store.createSuccessor(req.after, input) : store.createTask(input);
     if (d.categoryIds.length > 1) store.setTaskCategories(t.id, d.categoryIds);
@@ -403,6 +408,14 @@ function Composer() {
             />
           </div>
         )}
+      </PopoverPanel>
+    ),
+    money: canHaveMood({ recurrence: d.recurrence, completion_mode: d.completion_mode }) && (
+      <PopoverPanel
+        label={tr('金钱')}
+        trigger={<PropChip icon={<Wallet size={14} />} label={tr('金钱')} {...(d.money ? { value: <span className={d.money < 0 ? 'money-out' : 'money-in'}>{formatSignedCny(d.money)}</span> } : {})} />}
+      >
+        {(close) => <MoneyEditor value={d.money} onChange={(c) => set({ money: c })} onDone={close} />}
       </PopoverPanel>
     ),
     related: (

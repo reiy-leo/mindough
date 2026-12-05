@@ -53,6 +53,10 @@ export function categoryGroupLabel(g: CategoryGroupId, store?: Pick<Store, 'cust
       return trc('类型分组', '爱好');
     case 'people':
       return trc('类型分组', '人');
+    case 'expense':
+      return trc('类型分组', '支出');
+    case 'income':
+      return trc('类型分组', '收入');
     case BUILTIN_CATEGORY_GROUP:
       return trc('类型分组', '内置');
     default:
@@ -145,7 +149,7 @@ export function CategoryList({ selectedId, onOpen, onActive, mobile, searchRef, 
   }, [all, term, store]);
   const exact = term ? all.find((c) => categoryNames(c).some((n) => normCategoryName(n) === normCategoryName(term))) : undefined;
 
-  // 分组按顺序（内置前五组、自己建的、其他），组里常用的在前、再按原来的顺序；没类型的组不出；不显示的单独一组；
+  // 分组按顺序（内置前七组、自己建的、其他），组里常用的在前、再按原来的顺序；没类型的组不出；不显示的单独一组；
   // 固定的「内置」组（置顶、收藏、紧急、重要）永远在最下面（Rei 2026-11-12 07:20）
   const groupIds = store.categoryGroupIds();
   const sections = useMemo(() => {

@@ -127,7 +127,7 @@ export function CategoryList({
     const out: Section[] = [];
     if (top.length) out.push({ key: 'frequent', label: trc('类型档', '常用'), rows: top.map((c) => ({ kind: 'cat', c })) });
     if (recent.length) out.push({ key: 'recent', label: tr('最近用过'), rows: recent.map((c) => ({ kind: 'cat', c })) });
-    // 分组顺序同类型页：内置前五组、自己建的分组、其他、「内置」（置顶、收藏、紧急、重要）
+    // 分组顺序同类型页：内置前七组、自己建的分组、其他、「内置」（置顶、收藏、紧急、重要）
     for (const g of store.categoryGroupIds()) {
       const items = all.filter((c) => !used.has(c.id) && categoryGroupOf(c.id, overrides) === g);
       if (items.length) out.push({ key: g, label: categoryGroupLabel(g, store), rows: items.map((c) => ({ kind: 'cat', c })) });

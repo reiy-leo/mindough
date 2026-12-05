@@ -1,6 +1,6 @@
 /**
  * 类型编辑改版（docs/CATEGORY-EDITOR.md 方案 C，Rei 2026-10-28「按方案C执行」）的纯逻辑：
- * - 分组（原叫「大类」，Rei 2026-11-12 改名；代码里还叫 group）：内置 6 组（身体、生活、学习和工作、爱好、人、其他）是固定 id，
+ * - 分组（原叫「大类」，Rei 2026-11-12 改名；代码里还叫 group）：内置 8 组（身体、生活、学习和工作、爱好、人、支出、收入、其他；支出、收入是 2026-12-06 加的）是固定 id，
  *   另有一个固定的「内置」组（BUILTIN_CATEGORY_GROUP，Rei 2026-11-12 07:20）只放置顶、收藏、紧急、重要，排在最下面、不能选；
  *   内置 27 个类型的默认组写在 seed/builtin-checkin-categories.ts；改到内置组的存同步偏好 `category.groups`；
  *   自定义类型默认进「其他」。组只为了好找，不影响别处怎么用类型。
@@ -18,18 +18,21 @@
  */
 import TinyPinyin from 'tiny-pinyin';
 import { POLYPHONE } from './pinyin-polyphone';
+import { MONEY_CATEGORY_GROUPS } from './seed/money-categories';
 import { BUILTIN_CATEGORY_GROUPS, DEFAULT_FREQUENT_CHECKIN_CATEGORY_KEYS, BUILTIN_CATEGORY_IDS, builtinCategoryDef } from './seed/builtin-checkin-categories';
 import type { Category } from './types';
 
-/** 内置分组，按显示顺序。界面名字：身体、生活、学习和工作、爱好、人、其他。 */
-export const CATEGORY_GROUPS = ['body', 'life', 'study', 'hobby', 'people', 'other'] as const;
+/** 内置分组，按显示顺序。界面名字：身体、生活、学习和工作、爱好、人、支出、收入、其他。 */
+// 「支出」「收入」（2026-12-06，docs/MONEY.md）：收支类别的默认分组，排在「人」后面、自建组和「其他」前面。
+// 老客户端不认这两个组：收支类别在那边显示在「其他」里；把类型换进这两组写的偏好项，它读的时候丢掉。
+export const CATEGORY_GROUPS = ['body', 'life', 'study', 'hobby', 'people', 'expense', 'income', 'other'] as const;
 export type CategoryGroup = (typeof CATEGORY_GROUPS)[number];
 /** 分组 id：内置组（CategoryGroup）或自建组（"cg-…"）。 */
 export type CategoryGroupId = string;
 export const isCategoryGroup = (v: unknown): v is CategoryGroup => typeof v === 'string' && (CATEGORY_GROUPS as readonly string[]).includes(v);
 /** 内置分组的中文名（界面上的名字走 client 的词典，这里给去重、拼音搜索用）。 */
 // i18n-ignore：只拿来比同名、搜拼音，不显示
-export const CATEGORY_GROUP_ZH: Record<CategoryGroup, string> = { body: '身体', life: '生活', study: '学习和工作', hobby: '爱好', people: '人', other: '其他' };
+export const CATEGORY_GROUP_ZH: Record<CategoryGroup, string> = { body: '身体', life: '生活', study: '学习和工作', hobby: '爱好', people: '人', expense: '支出', income: '收入', other: '其他' };
 
 /**
  * 固定分组「内置」（Rei 2026-11-12 07:20「把置顶、收藏、紧急、重要这四个类型分到"内置"分组中，放在最下面」）：
@@ -91,7 +94,7 @@ export function withCustomGroupAssignment(value: unknown, id: string, gid: strin
   return [...m.entries()].map(([k, g]) => `${k}=${g}`);
 }
 
-/** 显示顺序：内置前五组，自建组按建的先后，「其他」，最后是固定的「内置」组。 */
+/** 显示顺序：内置前七组，自建组按建的先后，「其他」，最后是固定的「内置」组。 */
 export function categoryGroupOrder(custom: readonly Pick<CustomCategoryGroup, 'id'>[]): CategoryGroupId[] {
   return [...CATEGORY_GROUPS.filter((g) => g !== 'other'), ...custom.map((g) => g.id), 'other', BUILTIN_CATEGORY_GROUP];
 }
@@ -164,10 +167,10 @@ export function withCategoryGroup(value: unknown, id: string, group: CategoryGro
   return [...m.entries()].map(([k, g]) => `${k}=${g}`);
 }
 
-/** 默认组：内置类型（置顶、收藏、紧急、重要）是「内置」，原来内置的 27 个看 seed，自定义的是「其他」。 */
+/** 默认组：内置类型（置顶、收藏、紧急、重要）是「内置」，原来内置的 27 个和收支类别看 seed，自定义的是「其他」。 */
 export function defaultCategoryGroup(id: string): CategoryGroup | typeof BUILTIN_CATEGORY_GROUP {
   if (builtinCategoryDef(id)) return BUILTIN_CATEGORY_GROUP;
-  return BUILTIN_CATEGORY_GROUPS[id] ?? 'other';
+  return BUILTIN_CATEGORY_GROUPS[id] ?? MONEY_CATEGORY_GROUPS[id] ?? 'other';
 }
 
 /** 一个类型在哪个组。overrides 可以带自建组（Store.categoryGroupOverrides 合好的）。内置类型永远在「内置」组，overrides 里有也不算。 */

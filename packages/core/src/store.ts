@@ -70,6 +70,8 @@ import type { Asset } from './types';
 import { collectDataImages, replaceDataUrl, replaceInValue, type DataImageRef } from './data-images';
 import { cleanMilestoneName, milestoneNameKey, sortMilestones } from './milestone';
 import { cleanRole, libraryLinkId, sortCredits, sortFilmography } from './library-link';
+import { buildLedger, countsInLedger, ledgerCategoryOf, moneyDay, normalizeMoneyCents, type Ledger, type LedgerEntry, type Period } from './money-ledger';
+import { MONEY_CATEGORIES } from './seed/money-categories';
 export interface StoreOptions {
   deviceId?: string;
   now?: () => Date;
@@ -132,6 +134,8 @@ export class MergeError extends Error {
 
 /** 打卡正文一次性补存做过了（本机 meta，不同步）。 */
 export const CHECKIN_BACKFILL_META = 'checkin_backfill_v1';
+/** 收支类别补过了（本机标记，见 Store.seedMoneyCategoriesOnce）。 */
+export const MONEY_CATEGORIES_META = 'money_categories_seeded';
 
 /** 老版本自动标成完成的重复倒数日记录，一次性改回待办做过了（本机 meta，不同步；Rei 2026-11-13 08:38）。 */
 export const COUNTDOWN_RECORD_UNDONE_META = 'countdown_record_undone_v1';
@@ -236,6 +240,8 @@ export class Store {
         if (t === 'task' && (row as Task).lib_via === undefined) (row as Task).lib_via = null;
         // v24 之前没有 milestone_id（里程碑）：同上，空 = 没设
         if (t === 'task' && (row as Task).milestone_id === undefined) (row as Task).milestone_id = null;
+        // v26 之前没有 money_cents（金钱）：同上，空 = 没记
+        if (t === 'task' && (row as Task).money_cents === undefined) (row as Task).money_cents = null;
         // v9 之前没有 count_config（空 = 步长 1）：同上
         if (t === 'task' && !isPlainObject((row as Task).count_config)) (row as Task).count_config = {};
         // v5 之前没有 merged_into：同上
@@ -265,6 +271,8 @@ export class Store {
     await store.backfillCheckInArchivesOnce('open');
     // 老版本自动标成完成的重复倒数日记录改回待办（Rei 2026-11-13 08:38），同样只做一次；新设备空库等第一次同步拉完
     await store.restoreAutoDoneCountdownRecordsOnce('open');
+    // 收支类别（Rei 2026-12-06）：老用户打开就补；新设备空库等第一次同步拉完，或客户端在没登录时补（'local'）
+    await store.seedMoneyCategoriesOnce('open');
     return store;
   }
 
@@ -417,6 +425,8 @@ export class Store {
       if (c.table === 'task' && (row as Task).lib_via === undefined) (row as Task).lib_via = null;
       // 打卡描述（v23）同理，空也写上，和重开后读回的样子一致
       if (c.table === 'task' && (row as Task).checkin_note === undefined) (row as Task).checkin_note = null;
+      // 金钱（v26）同理；只存非零整数分，别的当没记
+      if (c.table === 'task') (row as Task).money_cents = normalizeMoneyCents((row as Task).money_cents);
       // 里程碑（v24，milestone.ts）：空也写上；里程碑只能是任务现在这个项目的——移出项目、换了项目就清掉（不跨项目保留）
       if (c.table === 'task') (row as Task).milestone_id = this.validMilestoneId(row as Task);
       // 资料 / 人物总带着 merged_into（没合并过 = null），和重开后读回的样子一致
@@ -545,6 +555,8 @@ export class Store {
         if (t.mood === undefined) t.mood = null;
         // 打卡描述（v23）：老客户端推上来的行没有这一列，沿用本机的值，别冲掉
         if (t.checkin_note === undefined) t.checkin_note = (cur as Task | undefined)?.checkin_note ?? null;
+        // 金钱（v26）：老客户端推上来的行没有这一列，沿用本机的值，别冲掉
+        if (t.money_cents === undefined) t.money_cents = (cur as Task | undefined)?.money_cents ?? null;
         // 里程碑（v24）：老客户端推上来的行没有这一列。项目没变就沿用本机的值；项目变了（它挪了项目）当成清掉，里程碑不跨项目
         if (t.milestone_id === undefined) {
           const old = cur as Task | undefined;
@@ -1578,6 +1590,7 @@ export class Store {
       mood: input.mood ?? null,
       checkin_note: input.checkin_note ?? null,
       milestone_id: input.milestone_id ?? null,
+      money_cents: normalizeMoneyCents(input.money_cents),
       sort: input.sort ?? maxSort + 1,
       created_at: input.created_at ?? now.toISOString(),
       ...(input.id ? { id: input.id } : {}),
@@ -2494,6 +2507,50 @@ export class Store {
     return this.updateTask(id, { checkin_note: next });
   }
 
+  /**
+   * 金钱（Rei 2026-12-06，docs/MONEY.md）：人民币，单位分；正 = 收入，负 = 支出，null / 0 = 清掉。没变不写。
+   * 只给普通任务（同心情）；已经记过的照样能改、能清。
+   */
+  setTaskMoney(id: string, cents: number | null): Task | undefined {
+    const t = this.get('task', id);
+    if (!t) return undefined;
+    const next = normalizeMoneyCents(cents);
+    if ((t.money_cents ?? null) === next) return t;
+    if (next !== null && (t.recurrence || t.completion_mode === 'countdown') && !t.money_cents) return t;
+    return this.updateTask(id, { money_cents: next });
+  }
+
+  /** 这个类型是不是收支类别：分组是「支出」或「收入」（收支类别默认在这两组，自己建的换进来也算）。 */
+  isMoneyCategory(id: string): boolean {
+    const g = this.categoryGroup(id);
+    return g === 'expense' || g === 'income';
+  }
+
+  /** 成本页这件任务归哪个类型（money-ledger.ts ledgerCategoryOf）：第一个收支类别，没有就第一个主类型，都没有 null。 */
+  ledgerCategoryOf(task: Pick<Task, 'id' | 'category_id'>): string | null {
+    const overrides = this.categoryGroupOverrides();
+    const ids = this.categoryIdsOfTask(task).filter((c) => !isMarkerCategory(c));
+    return ledgerCategoryOf(ids, (c) => {
+      const g = categoryGroupOf(c, overrides);
+      return g === 'expense' || g === 'income';
+    });
+  }
+
+  /** 记了钱、算进成本的全部任务（含归档项目里的），每件一笔。 */
+  ledgerEntries(): LedgerEntry<Task>[] {
+    const out: LedgerEntry<Task>[] = [];
+    for (const t of this.tables.task.values()) {
+      if (!countsInLedger(t)) continue;
+      out.push({ task: t, cents: normalizeMoneyCents(t.money_cents)!, day: moneyDay(t), categoryId: this.ledgerCategoryOf(t) });
+    }
+    return out;
+  }
+
+  /** 一个时段的收支汇总（成本页）。 */
+  ledger(period: Period): Ledger<Task> {
+    return buildLedger(this.ledgerEntries(), period);
+  }
+
   /** 倒数日卡片的背景色（Rei 2026-11-02）：预设色的名字，null = 默认。名字不认识的当默认存成 null。 */
   setCardColor(id: string, color: string | null): Task | undefined {
     const t = this.get('task', id);
@@ -2906,6 +2963,45 @@ export class Store {
       return 0;
     }
     await this.adapter.setMeta(CHECKIN_BACKFILL_META, new Date().toISOString());
+    await this.flush();
+    return n;
+  }
+
+  /**
+   * 把还没有的收支类别补进来（同步写内存、异步落盘、进 outbox），返回补了的行。已有这个 id 的行（包括墓碑）、库里已有同名的都跳过。
+   * 一般走 seedMoneyCategoriesOnce；演示数据直接调它。
+   */
+  ensureMoneyCategories(): Category[] {
+    const rows = [...this.tables.category.values()];
+    const add: Category[] = [];
+    for (const def of MONEY_CATEGORIES) {
+      if (this.tables.category.has(def.id)) continue;
+      if (categoryNameTaken(rows, def.name)) continue;
+      add.push({ ...def });
+    }
+    if (!add.length) return add;
+    for (const r of add) this.tables.category.set(r.id, r);
+    this._version++;
+    for (const fn of this.listeners) fn();
+    this.pending = this.pending.then(() => this.adapter.applyChanges(add.map((row) => ({ table: 'category' as const, row })))).catch((err) => this.opts.onError?.(err));
+    return add;
+  }
+
+  /**
+   * 收支类别（seed/money-categories.ts）每台设备补一次（Rei 2026-12-06「补充现在的类型，添加收支类别」）：
+   * - 'open'：本机已经有自己的数据（任务或自己建的类型）才补；新设备空库先等第一次同步拉完（'sync'），免得拉下来的同名类型被并掉。
+   * - 'sync'：SyncEngine 第一次拉完后调；'local'：没登录（不同步）时客户端调。
+   * 已有这个 id 的行（包括删掉的墓碑）不补；库里已有同名类型不补那一个。补出来的行用内置戳，任何真改动都比它新。
+   * 返回补了几个。
+   */
+  async seedMoneyCategoriesOnce(trigger: 'open' | 'sync' | 'local'): Promise<number> {
+    if (await this.adapter.getMeta(MONEY_CATEGORIES_META)) return 0;
+    if (trigger === 'open') {
+      const hasData = [...this.tables.task.values()].some((t) => !t.deleted) || [...this.tables.category.values()].some((c) => !c.deleted && !isBuiltinCategory(c.id));
+      if (!hasData) return 0;
+    }
+    const n = this.ensureMoneyCategories().length;
+    await this.adapter.setMeta(MONEY_CATEGORIES_META, new Date().toISOString());
     await this.flush();
     return n;
   }
@@ -3392,7 +3488,7 @@ export class Store {
     return customCategoryGroups(this.list('pref'));
   }
 
-  /** 全部分组的 id，按显示顺序：内置前五组、自建组、「其他」、「内置」（固定组，只放内置类型；选分组的下拉里不出它）。 */
+  /** 全部分组的 id，按显示顺序：内置前七组、自建组、「其他」、「内置」（固定组，只放内置类型；选分组的下拉里不出它）。 */
   categoryGroupIds(): CategoryGroupId[] {
     return categoryGroupOrder(this.customCategoryGroups());
   }

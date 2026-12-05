@@ -298,6 +298,8 @@ export function exportArchive(store: Store, opts: ExportOptions = {}): ExportRes
       mood: t.mood ?? undefined,
       // 打卡描述（Rei 2026-11-13，v23）：写了才写，纯文字
       checkin_note: t.checkin_note ?? undefined,
+      // 金钱（Rei 2026-12-06，v26）：记了才写，单位元（人民币），正 = 收入，负 = 支出，最多两位小数
+      money: t.money_cents ? t.money_cents / 100 : undefined,
       // 里程碑（Rei 2026-11-13，v24）：设了才写，id + 名字注释（里程碑列表在 _meta/milestones.json）
       milestone: store.milestoneOf(t) ? new Noted(t.milestone_id!, store.milestoneOf(t)!.name) : undefined,
       sort: t.sort,

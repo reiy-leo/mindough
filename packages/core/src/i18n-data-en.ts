@@ -151,4 +151,17 @@ export const DATA_EN: Record<string, string> = {
   "人均": "Per Person",
   "营业时间": "Hours",
   "高德地图": "Amap",
+  // ── 收支类别（2026-12-06） ──
+  "餐饮": "Dining",
+  "交通": "Transport",
+  "居住": "Housing",
+  "娱乐": "Entertainment",
+  "医疗": "Medical",
+  "教育": "Education",
+  "人情": "Gifts & Social",
+  "其他支出": "Other Expenses",
+  "工资": "Salary",
+  "奖金": "Bonus",
+  "理财收益": "Investment Income",
+  "其他收入": "Other Income",
 };

@@ -498,6 +498,13 @@ export const CORE_EN: Record<string, V> = {
   '里程碑「{name}」所在的项目找不到，没导入': (p) => `The project for milestone “${p.name}” wasn’t found, so it wasn’t imported`,
   // 豆瓣单季并进剧集（Rei 2026-11-21）
   豆瓣单季: 'Douban season entry',
+  // ── 演示数据：金钱（2026-12-06） ──
+  "发工资": "Payday",
+  "季度奖金到账": "Quarterly bonus received",
+  "打车去机场": "Taxi to the airport",
+  "和小林看电影": "Movie with Alex",
+  "午饭：牛肉面": "Lunch: beef noodles",
+  "基金分红": "Fund dividend",
 };
 
 function ordinal(n: number): string {

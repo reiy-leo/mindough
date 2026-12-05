@@ -25,6 +25,8 @@ export type Route =
   | { page: 'checkin' }
   /** 倒数日（Rei 2026-10-26 从打卡页拆出来，单独一页）。 */
   | { page: 'countdown' }
+  /** 成本（Rei 2026-12-06，docs/MONEY.md）：#/cost，别名 #/money。 */
+  | { page: 'cost' }
   /** 日记：date 省略 = 今天（按「一天从几点开始」算）。 */
   | { page: 'journal'; date?: string }
   /** 设置：section 省略时宽屏显示上次看的那项，窄屏先列出五项。 */
@@ -70,6 +72,9 @@ export function parseHash(hash: string): Route {
     case 'countdown':
     case 'countdowns':
       return { page: 'countdown' };
+    case 'cost':
+    case 'money':
+      return { page: 'cost' };
     case 'journal':
       return b && b !== 'today' ? { page: 'journal', date: decodeURIComponent(b) } : { page: 'journal' };
     case 'settings':
