@@ -188,21 +188,22 @@ button {
   border-right: 1px solid var(--border);
   overflow-y: auto;
 }
-/* 演示模式小徽标（Rei 2026-11-18，components/DemoMode.tsx）：侧栏最上面、手机抽屉标题下面。
-   小胶囊，灰底细边，烧瓶图标用 --warning（素净档里 --warning 本来就是灰）。不抢眼，点了弹确认关闭。 */
+/* 演示模式徽标（components/DemoMode.tsx）：侧栏最上面、手机抽屉标题下面，点了弹确认关闭。
+   警告黄底（Rei 2026-12-07「演示模式占整行，行高与搜索框一致，背景颜色用警告黄色」），
+   颜色在 skin/skins.css 按皮肤、亮暗给 --demo-*，不跟素净档变灰。 */
 .demo-badge {
   display: inline-flex;
   flex: none; /* 侧栏、抽屉都是会滚动的竖排 flex，别被压扁 */
   align-items: center;
   align-self: flex-start;
-  gap: 5px;
+  gap: 6px;
   height: 24px;
   max-width: 100%;
   padding: 0 9px 0 7px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--demo-border, var(--border));
   border-radius: 999px;
-  background: var(--surface-2);
-  color: var(--text-2);
+  background: var(--demo-bg, var(--surface-2));
+  color: var(--demo-fg, var(--text));
   font: inherit;
   font-size: 12px;
   font-weight: 500;
@@ -210,31 +211,34 @@ button {
   white-space: nowrap;
   cursor: pointer;
 }
-.demo-badge[data-hovered] {
-  background: var(--surface-3);
-  color: var(--text);
-}
+.demo-badge[data-hovered],
 .demo-badge[data-pressed] {
-  background: var(--surface-3);
-  border-color: var(--border-strong);
+  background: var(--demo-bg-hover, var(--surface-3));
 }
 .demo-badge[data-focus-visible] {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+/* 电脑侧栏：独占一整行，高、圆角跟同皮肤的侧栏搜索框一样，字和图标居中 */
+.sidebar .demo-badge {
+  align-self: stretch;
+  justify-content: center;
+  width: auto;
+  height: var(--ctl-h);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-ctl);
+  font-size: var(--fs-body);
+}
 .demo-badge-icon {
   flex: none;
-  color: var(--warning);
+  color: var(--demo-icon, var(--warning));
 }
 .demo-badge-text {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* 中等宽度的图标栏：只留图标，居中 */
-.demo-badge.is-compact {
-  align-self: center;
-  justify-content: center;
-  width: 28px;
+/* 中等宽度的图标栏：只留图标，跟下面的搜索图标按钮一样宽、一样高 */
+.sidebar .demo-badge.is-compact {
   padding: 0;
 }
 /* 手机抽屉：和标题对齐，稍大一点好点 */
@@ -246,6 +250,7 @@ button {
 }
 .sidebar-search {
   display: flex;
+  flex: none; /* 侧栏是会滚动的竖排 flex，窗口矮时别被压扁（Material 48 高曾被压到 20） */
   align-items: center;
   gap: var(--space-2);
   height: var(--ctl-h);

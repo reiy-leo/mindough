@@ -1881,16 +1881,67 @@
   border-top-color: var(--border);
 }
 
-/* 演示模式小徽标（Rei 2026-11-18）：Apple 胶囊（默认）；WinUI 是 4px 圆角的小标签，底色跟着 Mica 侧栏半透明；Material 是 8dp 圆角的 assist chip 样子 */
+/* 演示模式徽标的警告黄（Rei 2026-12-07）。文字对底色对比度都在 4.5:1 以上；图标用更深 / 更亮的同色系。
+   WinUI 用 SystemFillColorCautionBackground（亮 #FFF4CE、暗 #433519），图标 SystemFillColorCaution（亮 #9D5D00、暗 #FCE100）。
+   Apple 是 systemYellow 的浅底 / 暗底；Material 是黄色 tonal container（亮 #FFDF9E / on #271900，暗 #5E4200 / on #FFDF9E）。 */
+[data-skin='apple'] {
+  --demo-bg: #ffe58a;
+  --demo-bg-hover: #ffdc5c;
+  --demo-fg: #3b2e00;
+  --demo-icon: #8f5f00;
+  --demo-border: rgba(0, 0, 0, 0.08);
+}
+[data-skin='apple'][data-theme='dark'] {
+  --demo-bg: #4d400c;
+  --demo-bg-hover: #5c4d10;
+  --demo-fg: #ffe58a;
+  --demo-icon: #ffd60a;
+  --demo-border: rgba(255, 255, 255, 0.08);
+}
+[data-skin='winui'] {
+  --demo-bg: #fff4ce;
+  --demo-bg-hover: #ffeeb5;
+  --demo-fg: rgba(0, 0, 0, 0.894);
+  --demo-icon: #9d5d00;
+  --demo-border: rgba(0, 0, 0, 0.0578);
+}
+[data-skin='winui'][data-theme='dark'] {
+  --demo-bg: #433519;
+  --demo-bg-hover: #4f3f1e;
+  --demo-fg: #fff;
+  --demo-icon: #fce100;
+  --demo-border: rgba(255, 255, 255, 0.0698);
+}
+[data-skin='material'] {
+  --demo-bg: #ffdf9e;
+  --demo-bg-hover: #f6d38b;
+  --demo-fg: #271900;
+  --demo-icon: #5e4200;
+  --demo-border: transparent;
+}
+[data-skin='material'][data-theme='dark'] {
+  --demo-bg: #5e4200;
+  --demo-bg-hover: #6c4c00;
+  --demo-fg: #ffdf9e;
+  --demo-icon: #f5bd5c;
+  --demo-border: transparent;
+}
+/* 形状：WinUI 4px 圆角；Material 手机抽屉里是 8dp 圆角 chip，电脑侧栏跟搜索框一样 48 高的胶囊 */
 [data-skin='winui'] .demo-badge {
   border-radius: 4px;
-  background: var(--surface);
+}
+[data-skin='winui'] .sidebar .demo-badge {
+  height: 32px;
+  font-size: 14px;
 }
 [data-skin='material'] .demo-badge {
   height: 26px;
   border-radius: 8px;
-  border-color: var(--border-strong);
-  background: transparent;
+}
+[data-skin='material'] .sidebar .demo-badge {
+  height: 48px;
+  border-radius: 28px;
+  padding: 0 16px;
 }
 [data-skin='material'] .demo-badge.is-drawer {
   height: 32px;
