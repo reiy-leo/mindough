@@ -9,6 +9,7 @@
 //! - clipboard：剪贴板里的文件 / 图片（clipboard_peek、clipboard_read_file；图片内容走 clipboard-manager 插件的 readImage）
 //! - autostart：开机时启动（桌面，tauri-plugin-autostart，带 --autostart 参数），「开机自启时最小化应用」存 launch.json（src/autostart.rs）
 //! - touchbar：macOS Touch Bar 上 6 个页面图标（文字和当前页由前端传来，点了发 mindough:touchbar 给主窗口；别的平台不做事）
+//! - window_state：主窗口大小和位置（桌面三平台；设置 → 系统「记住窗口大小和位置」，存 window.json，src/window_state.rs）
 //! - vibrancy：窗口材质（macOS 侧边栏毛玻璃、Windows 11 Mica），前端问 window_material 决定背景透不透明
 
 mod autostart;
@@ -19,6 +20,7 @@ mod menu;
 mod touchbar;
 mod vibrancy;
 mod widget;
+mod window_state;
 
 #[cfg(desktop)]
 use tauri::Manager;
@@ -62,6 +64,9 @@ pub fn run() {
             // Windows 主窗口在这里建：Win11 透明 + Mica，Win10 不透明（tauri.windows.conf.json 里 create: false）
             #[cfg(windows)]
             vibrancy::create_main_window(_app)?;
+            // 主窗口建成隐藏的：按记下的或默认的大小、位置摆好再显示
+            #[cfg(desktop)]
+            window_state::restore(_app.handle());
             // 菜单栏先用英文建好（macOS 一开窗就要有编辑菜单，复制粘贴快捷键靠它）；前端定下语言后换成对应文字
             #[cfg(desktop)]
             menu::install(_app.handle(), &menu::MenuLabels::default())?;
@@ -76,11 +81,27 @@ pub fn run() {
         .manage(db::Db::new())
         // 窗口关了就关掉它的数据库连接（连接按窗口分，见 db.rs）；没收尾的事务随连接回滚，不会一直占着写锁
         .on_window_event(|window, event| {
-            if let tauri::WindowEvent::Destroyed = event {
-                db::forget_window(window);
+            match event {
+                tauri::WindowEvent::Destroyed => db::forget_window(window),
+                #[cfg(desktop)]
+                tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) => {
+                    if let Some(w) = window.app_handle().get_webview_window(window.label()) {
+                        window_state::track(&w);
+                    }
+                }
+                #[cfg(desktop)]
+                tauri::WindowEvent::CloseRequested { .. } if window.label() == "main" => window_state::save(window.app_handle()),
+                _ => {}
             }
         })
-        .invoke_handler(tauri::generate_handler![db::db_open, db::db_exec, db::db_run, db::db_all, widget::widget_snapshot, files::save_download, files::save_to_path, files::att_cache_put, files::att_cache_get, files::att_cache_delete, files::att_cache_list, files::att_cache_copy, menu::set_app_menu, touchbar::set_touch_bar, vibrancy::window_material, clipboard::clipboard_peek, clipboard::clipboard_read_file, autostart::autostart_minimize_get, autostart::autostart_minimize_set])
-        .run(tauri::generate_context!())
-        .expect("启动 Mindough 失败");
+        .invoke_handler(tauri::generate_handler![db::db_open, db::db_exec, db::db_run, db::db_all, widget::widget_snapshot, files::save_download, files::save_to_path, files::att_cache_put, files::att_cache_get, files::att_cache_delete, files::att_cache_list, files::att_cache_copy, menu::set_app_menu, touchbar::set_touch_bar, vibrancy::window_material, clipboard::clipboard_peek, clipboard::clipboard_read_file, autostart::autostart_minimize_get, autostart::autostart_minimize_set, window_state::window_remember_get, window_state::window_remember_set])
+        .build(tauri::generate_context!())
+        .expect("启动 Mindough 失败")
+        .run(|_app, _event| {
+            // 退出（macOS ⌘Q、菜单退出）不一定先关窗口，这里再存一次窗口大小和位置
+            #[cfg(desktop)]
+            if matches!(_event, tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit) {
+                window_state::save(_app);
+            }
+        });
 }

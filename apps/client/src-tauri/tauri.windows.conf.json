@@ -6,11 +6,12 @@
         "label": "main",
         "create": false,
         "title": "Mindough",
-        "width": 1200,
-        "height": 800,
+        "width": 1360,
+        "height": 880,
         "minWidth": 800,
         "minHeight": 600,
         "resizable": true,
+        "visible": false,
         "dragDropEnabled": false
       }
     ]
