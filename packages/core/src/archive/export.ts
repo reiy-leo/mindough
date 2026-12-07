@@ -1,14 +1,14 @@
 /**
  * 导出成 Markdown 文件夹（格式见 docs/EXPORT.md）：一件任务一个 .md（YAML front matter + 正文），
  * 组 = 一层文件夹（_group.md 记组的属性），资料库 library/<库名>/<名字>.md，人物 people/<名字>.md，
- * 日记 journal/YYYY/MM/YYYY-MM-DD.md（一天一个文件，每条一段：标记注释记 id / created / mood，见 journal-feed.ts 的 formatJournalDay），附件 attachments/<文件名>（记录在 _meta/attachments.json，正文后面附一段链接），类型、打卡分类、打卡记录等放 _meta/*.json，图片放 assets/ 并把正文里的引用改成相对路径。
+ * 日记 journal/YYYY/MM/YYYY-MM-DD.md（一天一个文件，每条一段：标记注释记 id / created / mood，见 journal-feed.ts 的 formatJournalDay；任务评论不进日记文件，写在各自任务 .md 的正文后面，见 formatTaskComments），附件 attachments/<文件名>（记录在 _meta/attachments.json，正文后面附一段链接），类型、打卡分类、打卡记录等放 _meta/*.json，图片放 assets/ 并把正文里的引用改成相对路径。
  * id 才是身份：文件名只给人看，改名不影响再导入。
  */
 import type { Store } from '../store';
 import { firstLine } from '../preview';
 import { toDateKey } from '../dates';
 import { journalEntryId } from '../journal';
-import { entryIdOfPost, formatJournalDay, groupPostsByDay } from '../journal-feed';
+import { entryIdOfPost, formatJournalDay, formatTaskComments, groupPostsByDay } from '../journal-feed';
 import { libraryCopy } from '../library';
 import { dataLabel, tr } from '../i18n';
 import { fileKind, sortAttachments, uniqueFileName } from '../attachments';
@@ -57,6 +57,8 @@ export interface ExportCounts {
   people: number;
   /** 日记篇数。 */
   journal: number;
+  /** 任务评论条数（写在各自任务的 .md 里）。 */
+  comments: number;
   images: number;
   /** 附件个数（含没取到文件、只写了记录的）。 */
   attachments: number;
@@ -179,20 +181,26 @@ export function exportableAttachments(store: Store): Attachment[] {
     const e = entryIdOfPost(p.id);
     if (e) journal.add(e);
   }
+  // 任务评论的图片：评论挂在活着的任务上才算（评论跟着任务的 .md 导出）
+  for (const p of store.allTaskComments()) if (p.task_id && tasks.has(p.task_id)) journal.add(p.id);
   return sortAttachments(store.list('attachment').filter((a) => (a.owner_type === 'task' && tasks.has(a.owner_id)) || (a.owner_type === 'journal' && journal.has(a.owner_id))));
 }
 
 /** 正文后面那段附件清单（图片用 ![]()，其余 []()；没取到文件的只写名字）。 */
 function attachmentBlock(list: readonly Attachment[], paths: ReadonlyMap<string, string>, filePath: string, heading: string): string {
   if (!list.length) return '';
-  const lines = list.map((a) => {
+  return `\n\n${ATTACHMENTS_MARKER}\n## ${heading}\n\n${attachmentLines(list, paths, filePath).join('\n')}\n`;
+}
+
+/** 附件清单的每一行（图片用 ![]()，其余 []()；没取到文件的只写名字）。任务评论下面的图片也用它。 */
+function attachmentLines(list: readonly Attachment[], paths: ReadonlyMap<string, string>, filePath: string): string[] {
+  return list.map((a) => {
     const p = paths.get(a.id);
     const label = a.file_name.replace(/[[\]\n]/g, ' ');
     if (!p) return `- ${label}`;
     const href = mdHref(relativePath(filePath, p));
     return fileKind(a.file_name, a.mime) === 'image' ? `- ![${label}](${href})` : `- [${label}](${href})`;
   });
-  return `\n\n${ATTACHMENTS_MARKER}\n## ${heading}\n\n${lines.join('\n')}\n`;
 }
 
 /** 导出全部（未删除的）数据。纯函数式地读 Store，不写。 */
@@ -252,6 +260,7 @@ export function exportArchive(store: Store, opts: ExportOptions = {}): ExportRes
   const peopleOf = new Map<string, string[]>();
   for (const x of store.list('task_person')) if (store.get('person', x.person_id)) peopleOf.set(x.task_id, [...new Set([...(peopleOf.get(x.task_id) ?? []), x.person_id])]);
 
+  let commentCount = 0;
   const catsOf = (t: Task) => store.categoryIdsOfTask(t);
   const itemsOf = (t: Task) => store.itemIdsOfTask(t);
   for (const t of tasks) {
@@ -315,7 +324,11 @@ export function exportArchive(store: Store, opts: ExportOptions = {}): ExportRes
       my_day: myDayOf.get(t.id),
       checkins: cis.length ? { count: cis.length, last: dateKey(cis[cis.length - 1]!.at) } : undefined,
     };
-    files.push({ path, data: utf8(stringifyFrontMatter(fm) + images.body(t.body_md, path) + block('task', t.id, path)) });
+    // 评论（Rei 2026-12-07）：正文后面、附件清单前面，新的在上；每条的图片列在那条下面
+    const comments = store.taskComments(t.id);
+    commentCount += comments.length;
+    const commentBlock = formatTaskComments(comments, tr('评论'), (md) => images.body(md, path), (id) => attachmentLines(attachmentsOf.get(`journal:${id}`) ?? [], attachmentPath, path));
+    files.push({ path, data: utf8(stringifyFrontMatter(fm) + images.body(t.body_md, path) + commentBlock + block('task', t.id, path)) });
   }
 
   // ── 资料库 ──
@@ -389,6 +402,7 @@ export function exportArchive(store: Store, opts: ExportOptions = {}): ExportRes
     library: items.length,
     people: people.length,
     journal: journalPosts,
+    comments: commentCount,
     images: images.files.size,
     attachments: attachments.length,
     missingAttachments: attachments.length - attachmentPath.size,

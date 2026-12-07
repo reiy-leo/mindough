@@ -1589,6 +1589,7 @@ export const MESSAGES: Record<string, MessageValue> = {
   "登录后才能在线找，到设置里登录": "Melde dich an, um online zu suchen. Das geht in den Einstellungen.",
   "日记": "Tagebuch",
   "{n} 条日记": "{n, plural, one {# Tagebucheintrag} other {# Tagebucheinträge}}",
+  "{n} 条评论": "{n, plural, one {# Kommentar} other {# Kommentare}}",
   "没有这一天：{date}": "Diesen Tag gibt es nicht: {date}",
   "选个心情": "Stimmung wählen",
   "今天的日记": "Heutiger Eintrag",

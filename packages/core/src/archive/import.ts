@@ -21,7 +21,7 @@ import { normalizeIconColor } from '../icon-color';
 import { cleanQuick } from '../count';
 import type { CountConfig } from '../types';
 import { isDateKey, journalEntryId } from '../journal';
-import { migratedPostId, parseJournalDay } from '../journal-feed';
+import { migratedPostId, parseJournalDay, splitTaskComments, type ParsedComment } from '../journal-feed';
 import { isFileKey, safeFileName } from '../attachments';
 import { categoryFromCheckin, fillCategory } from '../categories';
 import { normalizeCategoryNote } from '../category-notes';
@@ -77,8 +77,8 @@ import {
 } from './text';
 
 /** 预览里分开数的几种东西（打卡记录、图片、分类这些跟着走，不单独数）。 */
-export type ImportKind = 'task' | 'group' | 'library' | 'person' | 'type' | 'journal' | 'attachment';
-export const IMPORT_KINDS: readonly ImportKind[] = ['task', 'group', 'library', 'person', 'type', 'journal', 'attachment'];
+export type ImportKind = 'task' | 'group' | 'library' | 'person' | 'type' | 'journal' | 'comment' | 'attachment';
+export const IMPORT_KINDS: readonly ImportKind[] = ['task', 'group', 'library', 'person', 'type', 'journal', 'comment', 'attachment'];
 
 /** new = 库里没有（或已删除）；existing = 有，内容不同；same = 有，内容一样（总是跳过）。 */
 export type EntryState = 'new' | 'existing' | 'same';
@@ -585,8 +585,11 @@ export function planImport(store: Store, input: readonly ArchiveFile[], opts: Im
       err(p.path, tr('id 写得不对，没导入'));
       continue;
     }
-    // 普通 markdown：文件名就是标题，正文第一行不是它时补在最前面
+    // 任务评论（Rei 2026-12-07）：导出时写在正文后面，这里先拿掉，不算正文；下面按条读回成这件任务的评论
     let md = p.body;
+    let comments: ParsedComment[] = [];
+    if (format === 'mindough') ({ body: md, comments } = splitTaskComments(md));
+    // 普通 markdown：文件名就是标题，正文第一行不是它时补在最前面
     if (!ownFile) {
       const stem = stemOf(p.path);
       const first = safeName(firstLine(md), '');
@@ -665,7 +668,17 @@ export function planImport(store: Store, input: readonly ArchiveFile[], opts: Im
       sort: num(fm.sort) ?? ++sort,
       created_at: iso(fm.created) ?? now.toISOString(),
     });
+    const taskCount = entries.length;
     add('task', 'task', p.path, firstLine((row as unknown as Task).body_md) || stemOf(p.path), row);
+    // 评论只跟着这次真加进来的任务（id 重复报错的那件不带）
+    if (entries.length > taskCount && ownFile)
+      for (const c of comments) {
+        const created = iso(c.created) ?? now.toISOString();
+        const pid = c.id && isId(c.id) ? c.id.trim() : uuidv7(Date.parse(created) || now.getTime());
+        const day = c.day && isDateKey(c.day) ? c.day : created.slice(0, 10);
+        const crow = fresh<Omit<JournalPost, 'updated_at' | 'deleted'>>({ id: pid, day, body_md: body(c.body, p.path), mood: c.mood?.trim() || null, created_at: created, task_id: id });
+        add('comment', 'journal_post', p.path, `${day} ${created.slice(11, 16)}`, crow);
+      }
     refs.push({ taskId: id, path: p.path, after: idList(fm.after), related: idList(fm.related), people: idList(fm.people), myDay: dateList(fm.my_day),
       categories: idList(fm.categories).filter((c) => archiveCats.has(c) || archiveCheckinCats.has(c) || !!store.get('category', c) || !!formerBuiltinCategory(c)),
       items: idList(fm.items).filter((i) => archiveItems.has(i) || !!store.get('library_item', i)),

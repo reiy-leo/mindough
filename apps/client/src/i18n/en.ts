@@ -1260,6 +1260,7 @@ export const EN: Record<string, EnValue> = {
   // ── 日记（Rei 2026-10-17） ──
   日记: 'Journal',
   '{n} 条日记': (p) => n(p.n, 'journal entry', 'journal entries'),
+  '{n} 条评论': (p) => n(p.n, 'comment', 'comments'),
   '没有这一天：{date}': 'That day doesn’t exist: {date}',
   // 日记改版 B（Rei 2026-10-25「按B实现」）
   选个心情: 'Pick a Mood',

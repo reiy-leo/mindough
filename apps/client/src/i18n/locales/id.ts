@@ -1589,6 +1589,7 @@ export const MESSAGES: Record<string, MessageValue> = {
   "登录后才能在线找，到设置里登录": "Masuk untuk mencari online. Kamu bisa masuk dari Pengaturan.",
   "日记": "Jurnal",
   "{n} 条日记": "{n} entri jurnal",
+  "{n} 条评论": "{n} komentar",
   "没有这一天：{date}": "Hari itu tidak ada: {date}",
   "选个心情": "Pilih suasana hati",
   "今天的日记": "Entri hari ini",

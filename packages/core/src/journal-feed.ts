@@ -321,3 +321,69 @@ export function parseJournalDay(md: string): ParsedPost[] | null {
     return { id: attrs.id || null, created: attrs.created || null, mood: attrs.mood || null, body };
   });
 }
+
+// ───────────── 任务评论的导出 / 导入（docs/JOURNAL.md「任务评论」） ─────────────
+
+/** 任务 .md 里评论那一段从这行开始，后面是「## 评论」和一条条评论；导入时整段从正文里拿掉，按条读回成评论。 */
+export const COMMENTS_MARKER = '<!-- mindough:comments -->';
+/** 一条评论下面列它的图片那几行从这行开始（导入时去掉，附件以 _meta/attachments.json 为准）。 */
+export const COMMENT_FILES_MARKER = '<!-- mindough:comment-files -->';
+const COMMENT_MARKER = /^<!--\s*mindough:comment\s+([^>]*?)\s*-->[ \t]*$/gm;
+const COMMENT_HEAD = /^\*\*\d{4}-\d{2}-\d{2} \d{1,2}:\d{2}\*\*(?:\s*·[^\n]*)?\n?/;
+
+/**
+ * 任务 .md 正文后面那段评论：标题 + 每条一段，新的在上（跟任务详情里一样）。
+ * 每条：标记注释记 id、day、时刻、心情（导入靠它），下面一行「**2026-12-07 14:30** · 开心」给人看，再下面是正文，
+ * 有图片的再接一行 COMMENT_FILES_MARKER 和图片链接（filesOf 给，写法同日记导出的附件清单）。没评论返回空串。
+ */
+export function formatTaskComments(posts: readonly JournalPost[], heading: string, bodyOf: (md: string) => string = (s) => s, filesOf: (postId: string) => string[] = () => [], timeZone?: string): string {
+  const list = sortPosts(posts);
+  if (!list.length) return '';
+  const items = list.map((p) => {
+    const attrs = [`id="${esc(p.id)}"`, `day="${esc(p.day)}"`, `created="${esc(p.created_at)}"`, p.mood ? `mood="${esc(p.mood)}"` : ''].filter(Boolean).join(' ');
+    const label = p.mood ? moodLabel(p.mood) || p.mood : '';
+    const head = `**${localDate(p.created_at, timeZone) || p.day} ${postTime(p.created_at, timeZone)}**${label ? ` · ${label}` : ''}`;
+    const body = bodyOf(p.body_md).replace(/\s+$/, '');
+    const files = filesOf(p.id);
+    const fileBlock = files.length ? `${body ? '\n' : ''}${COMMENT_FILES_MARKER}\n${files.join('\n')}\n` : '';
+    return `<!-- mindough:comment ${attrs} -->\n${head}\n\n${body}${body ? '\n' : ''}${fileBlock}`;
+  });
+  return `\n\n${COMMENTS_MARKER}\n## ${heading.replace(/\n/g, ' ')}\n\n${items.join('\n')}`;
+}
+
+/** created 的本机日期 YYYY-MM-DD（给人看的那行用）。 */
+function localDate(createdAt: string, timeZone?: string): string {
+  const d = new Date(createdAt);
+  if (!Number.isFinite(d.getTime())) return '';
+  return new Intl.DateTimeFormat('en-CA', { ...(timeZone ? { timeZone } : {}), year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+}
+
+export interface ParsedComment extends ParsedPost {
+  day: string | null;
+}
+
+/**
+ * 把任务 .md 的正文（已经去掉附件清单）拆成任务正文和评论：从 COMMENTS_MARKER 那行起都是评论，不算正文。
+ * 没有这行的照原样返回、comments 为空。评论里图片那几行去掉。
+ */
+export function splitTaskComments(md: string): { body: string; comments: ParsedComment[] } {
+  const at = md.startsWith(COMMENTS_MARKER) ? 0 : md.indexOf(`\n${COMMENTS_MARKER}`);
+  if (at < 0) return { body: md, comments: [] };
+  const start = at === 0 ? 0 : at + 1;
+  // 导出时写的是「正文 + 空一行 + 标记」：正好去掉那两个换行，正文原样
+  const raw = md.slice(0, start);
+  const before = raw.endsWith('\n\n') ? raw.slice(0, -2) : raw.replace(/\n+$/, '');
+  const block = md.slice(start + COMMENTS_MARKER.length);
+  const marks = [...block.matchAll(COMMENT_MARKER)];
+  const comments = marks.map((m, i) => {
+    const attrs: Record<string, string> = {};
+    for (const a of m[1]!.matchAll(ATTR)) attrs[a[1]!] = a[2]!;
+    const s = m.index! + m[0].length;
+    const e = i + 1 < marks.length ? marks[i + 1]!.index! : block.length;
+    let body = block.slice(s, e).replace(/^\n/, '').replace(COMMENT_HEAD, '').replace(/^\s*\n/, '');
+    const f = body.indexOf(COMMENT_FILES_MARKER);
+    if (f >= 0) body = body.slice(0, f);
+    return { id: attrs.id || null, day: attrs.day || null, created: attrs.created || null, mood: attrs.mood || null, body: body.replace(/\s+$/, '') };
+  });
+  return { body: before, comments };
+}

@@ -129,6 +129,7 @@ function Preview({ plan, name, overwrite, setOverwrite }: { plan: ImportPlan; na
     ['person', (n) => tr('{n} 位人物', { n })],
     ['type', (n) => tr('{n} 个资料库', { n })],
     ['journal', (n) => tr('{n} 条日记', { n })],
+    ['comment', (n) => tr('{n} 条评论', { n })],
     ['attachment', (n) => tr('{n} 个附件', { n })],
   ];
   const breakdown = kinds

@@ -1,6 +1,6 @@
 /**
  * 任务评论（docs/JOURNAL.md「任务评论」）：journal_post.task_id（迁移 v28）。
- * 发评论、新的在前、不进日记、发了不能改、删任务连评论一起删、老客户端推上来的行不把评论变回日记、同步、搜索算到任务上、导出不带。
+ * 发评论、新的在前、不进日记、发了不能改、删任务连评论一起删、老客户端推上来的行不把评论变回日记、同步、搜索算到任务上、导出写进任务的 .md（日记文件不带）、导入读回成评论。
  */
 import { describe, expect, it } from 'vitest';
 import { Store } from '../src/store';
@@ -9,7 +9,8 @@ import { SqlAdapter, migrate } from '../src/storage/sql';
 import { MIGRATIONS, SCHEMA_VERSION } from '../src/storage/schema';
 import { SyncEngine } from '../src/sync/engine';
 import { MemoryRemote } from '../src/sync/memory-remote';
-import { exportArchive, fromUtf8 } from '../src/archive';
+import { applyImport, exportArchive, fromUtf8, planImport, summarizeImport, utf8 } from '../src/archive';
+import { splitTaskComments } from '../src/journal-feed';
 import { search } from '../src/search';
 import { BUILTIN_TASK_TYPES } from '../src/seed/builtin-types';
 import { JournalPostLockedError } from '../src/journal';
@@ -141,5 +142,88 @@ describe('任务评论', () => {
     expect(journal).toContain('日记正文');
     expect(journal).not.toContain('评论正文');
     expect(counts.journal).toBe(1);
+    expect(counts.comments).toBe(1);
+  });
+
+  it('导出：评论写在任务 .md 正文后面、附件清单前面，新的在上，带时间、心情、图片', async () => {
+    const { store, advance } = await open();
+    const t = store.createTask({ body_md: '# 修自行车\n\n先买内胎' });
+    const c1 = store.addJournalPost({ body_md: '买了内胎', task_id: t.id })!;
+    advance(60 * 60_000);
+    const c2 = store.addJournalPost({ body_md: '换好了', mood: 'happy', task_id: t.id })!;
+    const img = store.addAttachment({ owner_type: 'journal', owner_id: c2.id, file_name: '车.jpg', mime: 'image/jpeg', size: 3 })!;
+    const pdf = store.addAttachment({ owner_type: 'task', owner_id: t.id, file_name: '说明书.pdf', mime: 'application/pdf', size: 3 })!;
+    const data = new Map([[img.id, new Uint8Array([1, 2, 3])], [pdf.id, new Uint8Array([4, 5, 6])]]);
+    const { files } = exportArchive(store, { attachments: data });
+    const md = fromUtf8(files.find((f) => f.path === '修自行车.md')!.data);
+    const body = md.slice(md.indexOf('# 修自行车'));
+    expect(body).toBe(
+      [
+        '# 修自行车',
+        '',
+        '先买内胎',
+        '',
+        '<!-- mindough:comments -->',
+        '## 评论',
+        '',
+        `<!-- mindough:comment id="${c2.id}" day="2026-12-07" created="${c2.created_at}" mood="happy" -->`,
+        '**2026-12-07 16:00** · 开心',
+        '',
+        '换好了',
+        '',
+        '<!-- mindough:comment-files -->',
+        '- ![车.jpg](attachments/车.jpg)',
+        '',
+        `<!-- mindough:comment id="${c1.id}" day="2026-12-07" created="${c1.created_at}" -->`,
+        '**2026-12-07 15:00**',
+        '',
+        '买了内胎',
+        '',
+        '',
+        '<!-- mindough:attachments -->',
+        '## 附件',
+        '',
+        '- [说明书.pdf](attachments/说明书.pdf)',
+        '',
+      ].join('\n'),
+    );
+    // 评论的图片跟着导出，_meta/attachments.json 里有记录
+    expect(files.some((f) => f.path === 'attachments/车.jpg')).toBe(true);
+    expect(fromUtf8(files.find((f) => f.path === '_meta/attachments.json')!.data)).toContain(c2.id);
+  });
+
+  it('导入：评论不算正文，按条读回成那件任务的评论；再导一次不重复', async () => {
+    const { store, advance } = await open();
+    const t = store.createTask({ body_md: '修自行车' });
+    store.addJournalPost({ body_md: '买了内胎\n\n- 两条', task_id: t.id });
+    advance(60_000);
+    store.addJournalPost({ body_md: '', mood: 'tired', task_id: t.id });
+    store.addJournalPost({ body_md: '日记' });
+    const { files } = exportArchive(store);
+
+    const { store: other } = await open(new MemoryAdapter(), 'dev2');
+    const plan = planImport(other, files);
+    expect(plan.issues.filter((i) => i.level === 'error')).toEqual([]);
+    expect(summarizeImport(plan, false).byKind.comment.create).toBe(2);
+    expect(summarizeImport(plan, false).byKind.journal.create).toBe(1);
+    applyImport(other, plan);
+    expect(other.get('task', t.id)!.body_md).toBe('修自行车');
+    const back = other.taskComments(t.id);
+    expect(back.map((p) => [p.body_md, p.mood, p.day, p.task_id])).toEqual(store.taskComments(t.id).map((p) => [p.body_md, p.mood, p.day, t.id]));
+    expect(back.map((p) => p.id)).toEqual(store.taskComments(t.id).map((p) => p.id));
+    expect(other.diaryPosts().map((p) => p.body_md)).toEqual(['日记']);
+
+    // 同一个包再导进原来的库：任务和评论都是「一样」，什么都不新建
+    const again = summarizeImport(planImport(store, files), true);
+    expect(again.create).toBe(0);
+    expect(again.byKind.task.update).toBe(0);
+  });
+
+  it('splitTaskComments：没有评论段的正文原样返回', () => {
+    expect(splitTaskComments('正文\n')).toEqual({ body: '正文\n', comments: [] });
+    // 正文空、只有评论
+    const r = splitTaskComments('\n\n<!-- mindough:comments -->\n## 评论\n\n<!-- mindough:comment id="x" day="2026-12-07" created="2026-12-07T07:00:00.000Z" -->\n**2026-12-07 15:00**\n\n嗯\n');
+    expect(r.body).toBe('');
+    expect(r.comments).toEqual([{ id: 'x', day: '2026-12-07', created: '2026-12-07T07:00:00.000Z', mood: null, body: '嗯' }]);
   });
 });

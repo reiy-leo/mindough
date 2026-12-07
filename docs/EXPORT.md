@@ -11,7 +11,7 @@
 ```
 Mindough 2026-10-16/              zip 里的根文件夹（导入时自动去掉这一层）
   _meta/
-    mindough.json                 格式标记：{ "format": "mindough-markdown", "version": 1, exported_at, device, counts }
+    mindough.json                 格式标记：{ "format": "mindough-markdown", "version": 1, exported_at, device, counts }（counts.comments 是任务评论条数）
     types.json                    资料库（界面叫法，代码里是任务类型 task_type；内置 + 自定义，含归档的；整行，不含 updated_at / deleted；归档写 "archived": true，导入也认旧文件的 "hidden"）
     categories.json               类型（2026-10-26 打卡分类和项目分类合成的一套；含不显示的；name、color、icon、builtin、hidden、sort、merged_into、note）。
                                   note 是注释（2026-12-07）：场景用顿号连起来，如 "早餐、午饭"；空串是没写（自带类型显示默认注释，默认的不写进文件）。
@@ -118,6 +118,7 @@ checkins:
   ```
 
   图片用 `![]()`，其余用 `[]()`，没取到文件的只写名字。导入时，从 `<!-- mindough:attachments -->` 这一行到文件末尾整段去掉，正文原样回来。附件以 `_meta/attachments.json` 为准，在这段里增删链接不影响导入。标题「附件」跟着导出时的界面语言（英文是 Attachments）。
+- 有评论时，正文和附件清单中间接一段「## 评论」（从 `<!-- mindough:comments -->` 这一行开始），新的在上，每条带时间、心情和图片链接。导入时这一段不算正文，按条读回成这件任务的评论，预览里数「N 条评论」。格式见 JOURNAL.md「任务评论」的「导出导入」。日记文件里没有评论。
 
 ## 附件（Rei 2026-10-17）
 
