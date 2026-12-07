@@ -1,18 +1,17 @@
 /**
  * 填金钱（docs/MONEY.md「填金额」）：上面「支出 / 收入」两个按钮，下面输入金额（只记人民币，左边固定写着 ¥）。
- * - 输入框说了算：不加符号是支出，收入开头必须写 +；开头写 - 也是支出。
- * - 可以写加减算式「35.67+5.64-7.12」，下面实时显示「= −¥34.19」；开头的符号只定收支，后面的算式算金额。
- *   认不出、算出 0 或负数，「完成」变灰，下面写原因。
- * - 按钮跟着输入框开头的符号走；点按钮就改写开头的符号（收入加 +，支出去掉）。
+ * - 每个数自带符号：不带符号是负（支出），带 + 是正（收入），带 - 是负；算出来正的是收入，负的是支出。
+ * - 可以写加减算式「334.76+6.56」，下面实时显示「= −¥328.20」。
+ *   认不出（写到一半也算）或算出 0：那一行空着，「完成」变灰，回车也不存。输入时不提示错误。
+ * - 按钮跟着算出来的结果走；点另一个按钮就把每一项的符号翻过来。
  * - 回车或「完成」存，Esc 不存；输入框清空后存 = 清掉。
  * 任务详情胶囊、新建面板共用；解析和显示在 core money-ledger.ts。
  */
 import { useEffect, useRef, useState } from 'react';
 import { Button as RacButton } from 'react-aria-components';
-import { formatSignedCny, moneyDirectionOfInput, moneyInputText, parseMoneyInput, withMoneyDirection, type MoneyDirection } from '@mindough/core';
+import { flipMoneyInput, formatSignedCny, moneyDirectionOfInput, moneyInputText, parseMoneyInput, type MoneyDirection } from '@mindough/core';
 import { Segmented } from '../../ui/primitives';
 import { tr } from '../../lib/i18n';
-import { trx } from '../../lib/trx';
 
 export function MoneyEditor({ value, onChange, onDone }: { value: number | null | undefined; onChange: (cents: number | null) => void; onDone?: () => void }) {
   const [text, setText] = useState(() => moneyInputText(value));
@@ -22,30 +21,32 @@ export function MoneyEditor({ value, onChange, onDone }: { value: number | null 
     if (!window.matchMedia?.('(pointer: coarse)').matches) input.current?.focus();
   }, []);
   const parsed = parseMoneyInput(text);
-  const bad = parsed === 'invalid' || parsed === 'nonpositive';
-  const ok = parsed && !bad ? parsed : null;
-  const dir = moneyDirectionOfInput(text);
+  // 认不出（还没写完）或算出 0：不让存，但不提示
+  const bad = parsed === 'invalid' || (!!parsed && parsed.cents === 0);
+  const ok = parsed && parsed !== 'invalid' && parsed.cents !== 0 ? parsed : null;
+  // 认不出时按钮停在上一次的方向，免得边打边跳
+  const lastDir = useRef<MoneyDirection>(moneyDirectionOfInput(text) ?? 'expense');
+  const dir = moneyDirectionOfInput(text) ?? lastDir.current;
+  lastDir.current = dir;
   const save = () => {
     if (bad) return;
     onChange(ok ? ok.cents : null);
     onDone?.();
   };
-  const note =
-    parsed === 'invalid'
-      ? trx('看不懂这个金额。可以写数字或加减算式，比如 {example}', { example: <span className="money-example">35.67+5.64-7.12</span> })
-      : parsed === 'nonpositive'
-        ? tr('算出来要大于 0。开头的 + 或 - 只定收支')
-        : ok
-          ? `${ok.isExpression ? '= ' : ''}${formatSignedCny(ok.cents)}`
-          : tr('只记人民币。不加符号是支出，收入前面加 +，也能写加减算式。');
+  const note = ok
+    ? `${ok.isExpression ? '= ' : ''}${formatSignedCny(ok.cents)}`
+    : bad
+      ? // 留一行空白占住高度，弹层不跳
+        '\u00a0'
+      : tr('只记人民币。不加符号是支出，收入前面加 +，也能写加减算式。');
   return (
     <div className="pop-section money-editor">
       <Segmented<MoneyDirection>
         label={tr('收支')}
         value={dir}
         onChange={(d) => {
-          // 点按钮改写开头的符号：收入加 +，支出去掉
-          setText((t) => withMoneyDirection(t, d));
+          // 点另一个按钮：每一项的符号翻过来，金额正负对调
+          if (d !== dir) setText((t) => flipMoneyInput(t));
           input.current?.focus();
         }}
         options={[
@@ -53,7 +54,7 @@ export function MoneyEditor({ value, onChange, onDone }: { value: number | null 
           { id: 'income', label: tr('收入') },
         ]}
       />
-      <label className={`money-input${bad ? ' is-invalid' : ''}`}>
+      <label className="money-input">
         <span className="money-input-sign" aria-hidden>
           ¥
         </span>
@@ -68,7 +69,6 @@ export function MoneyEditor({ value, onChange, onDone }: { value: number | null 
           autoCapitalize="off"
           spellCheck={false}
           aria-label={tr('金额（元）')}
-          aria-invalid={bad || undefined}
           placeholder="0.00"
           value={text}
           onChange={(e) => setText(e.currentTarget.value)}
@@ -80,7 +80,7 @@ export function MoneyEditor({ value, onChange, onDone }: { value: number | null 
           }}
         />
       </label>
-      <p className={`pop-note money-preview${bad ? ' is-invalid' : ok ? (ok.cents < 0 ? ' is-expense' : ' is-income') : ''}`} aria-live="polite">
+      <p className={`pop-note money-preview${ok ? (ok.cents < 0 ? ' is-expense' : ' is-income') : ''}`} aria-live="polite">
         {note}
       </p>
       <div className="money-actions">

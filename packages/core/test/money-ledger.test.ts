@@ -20,7 +20,7 @@ import {
   moneyDay,
   moneyInputText,
   moneyDirectionOfInput,
-  withMoneyDirection,
+  flipMoneyInput,
   normalizeMoneyCents,
   parseMoneyInput,
   periodLabel,
@@ -47,9 +47,9 @@ describe('输入和显示', () => {
       const r = parseMoneyInput(t);
       return r && typeof r === 'object' ? r.cents : r;
     };
-    expect(parseMoneyInput('35')).toEqual({ cents: -3500, sign: null, isExpression: false });
-    expect(parseMoneyInput('+2000')).toEqual({ cents: 200000, sign: '+', isExpression: false });
-    expect(parseMoneyInput('-35')).toEqual({ cents: -3500, sign: '-', isExpression: false });
+    expect(parseMoneyInput('35')).toEqual({ cents: -3500, isExpression: false });
+    expect(parseMoneyInput('+2000')).toEqual({ cents: 200000, isExpression: false });
+    expect(parseMoneyInput('-35')).toEqual({ cents: -3500, isExpression: false });
     expect(v('35.5')).toBe(-3550);
     expect(v('-12.345')).toBe(-1235);
     expect(v('+12.344')).toBe(1234);
@@ -76,49 +76,69 @@ describe('输入和显示', () => {
     expect(v('9999999999999999')).toBe(-MONEY_MAX_CENTS);
   });
 
-  it('加减算式：开头的符号只定收支，后面的算式算金额，整数算不出浮点误差', () => {
-    expect(parseMoneyInput('35.67+5.64-7.12')).toEqual({ cents: -3419, sign: null, isExpression: true });
-    expect(parseMoneyInput('+100-20')).toEqual({ cents: 8000, sign: '+', isExpression: true });
-    // 开头的 - 只是「支出」，不是负 100：100 - 20 = 80，记支出 80
-    expect(parseMoneyInput('-100-20')).toEqual({ cents: -8000, sign: '-', isExpression: true });
+  it('加减算式：每个数自带符号，不带符号是负，带 + 是正；结果的正负定收支，整数算不出浮点误差', () => {
+    expect(parseMoneyInput('334.76+6.56')).toEqual({ cents: -32820, isExpression: true });
+    expect(parseMoneyInput('35.67+5.64-7.12')).toEqual({ cents: -3715, isExpression: true });
+    expect(parseMoneyInput('+100-20')).toEqual({ cents: 8000, isExpression: true });
+    expect(parseMoneyInput('-100-20')).toEqual({ cents: -12000, isExpression: true });
     const v = (t: string) => {
       const r = parseMoneyInput(t);
       return r && typeof r === 'object' ? r.cents : r;
     };
-    expect(v('0.1+0.2')).toBe(-30);
+    // 结果的正负定收支：支出抵掉收入还有剩，就是收入
+    expect(v('5+10')).toBe(500);
+    expect(v('+5-10')).toBe(-500);
+    expect(v('0.1+0.2')).toBe(10);
     expect(v('+0.1+0.2')).toBe(30);
-    expect(v(' 35.67 + 5.64 - 7.12 ')).toBe(-3419);
-    expect(v('35.67＋5.64－7.12')).toBe(-3419);
-    expect(v('35。67+5。64')).toBe(-4131);
-    expect(v('35.67+5.64−7.12')).toBe(-3419);
-    expect(v('¥10+¥5元')).toBe(-1500);
-    expect(v('1,000+2,000.5')).toBe(-300050);
+    expect(v('-0.1-0.2')).toBe(-30);
+    expect(v(' 35.67 + 5.64 - 7.12 ')).toBe(-3715);
+    expect(v('35.67＋5.64－7.12')).toBe(-3715);
+    expect(v('35。67+5。64')).toBe(-3003);
+    expect(v('35.67+5.64−7.12')).toBe(-3715);
+    expect(v('¥10-¥5元')).toBe(-1500);
+    expect(v('¥+10+¥5元')).toBe(1500);
+    expect(v('1,000-2,000.5')).toBe(-300050);
     // 先加起来再四舍五入：1.005 + 1.005 = 2.01，不是 1.01 + 1.01
-    expect(v('1.005+1.005')).toBe(-201);
-    expect(v('0.004+0.004')).toBe(-1);
+    expect(v('+1.005+1.005')).toBe(201);
+    expect(v('-1.005-1.005')).toBe(-201);
+    expect(v('-0.004-0.004')).toBe(-1);
     expect(v('+0.123456789+0.876543211')).toBe(100);
-    // 算出 0 或负数不让存
-    expect(parseMoneyInput('5-10')).toBe('nonpositive');
-    expect(parseMoneyInput('+5-10')).toBe('nonpositive');
-    expect(parseMoneyInput('3-3')).toBe('nonpositive');
-    expect(parseMoneyInput('0+0')).toBe('nonpositive');
+    expect(v('-9999999999999999-1')).toBe(-MONEY_MAX_CENTS);
+    // 算出 0：cents 是 0，界面不让存
+    expect(parseMoneyInput('3+3')).toEqual({ cents: 0, isExpression: true });
+    expect(parseMoneyInput('+5-5')).toEqual({ cents: 0, isExpression: true });
+    expect(parseMoneyInput('0+0')).toEqual({ cents: 0, isExpression: true });
     // 写到一半
     expect(parseMoneyInput('35+')).toBe('invalid');
+    expect(parseMoneyInput('334.76+6.56-')).toBe('invalid');
     expect(parseMoneyInput('35+-5')).toBe('invalid');
     expect(parseMoneyInput('35++5')).toBe('invalid');
   });
 
-  it('切换支出 / 收入改写开头的符号', () => {
-    expect(withMoneyDirection('35+5', 'income')).toBe('+35+5');
-    expect(withMoneyDirection('+35+5', 'expense')).toBe('35+5');
-    expect(withMoneyDirection('-35', 'income')).toBe('+35');
-    expect(withMoneyDirection('＋35', 'expense')).toBe('35');
-    expect(withMoneyDirection('', 'income')).toBe('+');
+  it('切换支出 / 收入把每一项的符号翻过来；按钮跟着结果走', () => {
+    expect(flipMoneyInput('334.76+6.56')).toBe('+334.76-6.56');
+    expect(flipMoneyInput('+334.76-6.56')).toBe('334.76+6.56');
+    expect(flipMoneyInput('35.67+5.64-7.12')).toBe('+35.67-5.64+7.12');
+    expect(flipMoneyInput('+100-20')).toBe('100+20');
+    expect(flipMoneyInput('-35')).toBe('+35');
+    expect(flipMoneyInput('＋35')).toBe('35');
+    expect(flipMoneyInput('¥+100')).toBe('¥100');
+    expect(flipMoneyInput('35 − 5')).toBe('+35 + 5');
+    expect(flipMoneyInput('')).toBe('+');
+    expect(flipMoneyInput('+')).toBe('');
+    for (const t of ['334.76+6.56', '35.67+5.64-7.12', '+100-20', '-35', '1,000-2,000.5']) {
+      const a = parseMoneyInput(t) as { cents: number };
+      expect((parseMoneyInput(flipMoneyInput(t)) as { cents: number }).cents).toBe(-a.cents);
+    }
     expect(moneyDirectionOfInput('+3')).toBe('income');
     expect(moneyDirectionOfInput('＋3')).toBe('income');
-    expect(moneyDirectionOfInput('3+5')).toBe('expense');
+    expect(moneyDirectionOfInput('3+5')).toBe('income');
+    expect(moneyDirectionOfInput('334.76+6.56')).toBe('expense');
     expect(moneyDirectionOfInput('-3')).toBe('expense');
     expect(moneyDirectionOfInput('')).toBe('expense');
+    expect(moneyDirectionOfInput('+')).toBe('income');
+    expect(moneyDirectionOfInput('35+')).toBeNull();
+    expect(moneyDirectionOfInput('3+3')).toBeNull();
   });
 
   it('存的样子：非零整数分，截到上限', () => {

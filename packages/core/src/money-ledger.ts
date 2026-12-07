@@ -3,7 +3,7 @@
  *
  * - 任务上的金钱：task.money_cents，人民币，单位分；正 = 收入，负 = 支出，空 / 0 = 没记。只记人民币，不选币种。
  * - 输入：「35」「35.5」「+2000」「¥1,299.00」「1299元」都认，也能写加减算式「35.67+5.64-7.12」；算到分（四舍五入）。
- *   开头不加符号或写 - 是支出，收入必须开头写 +；开头的符号只定收支，后面的算式算金额，算出 0 或负数不让存。
+ *   每个数自带符号：不带符号是负（支出），带 + 是正（收入），带 - 是负。算出来正的是收入，负的是支出，0 不让存。
  * - 归到哪一天：设了日期就是日期（开始那天）；没设日期，做完了算做完那天；都没有算建的那天（后两种按「一天从几点开始」和任务时区）。
  * - 算不算：删掉的、关闭的（取消了）不算；待办、进行中、完成的都算。
  * - 成本页分组：按任务的第一个收支类别（分组是「支出」「收入」的类型）；没有就按第一个主类型（不算置顶、收藏这些标记）；都没有归「未分类」。
@@ -35,11 +35,9 @@ export const moneyDirectionOf = (cents: number | null | undefined): MoneyDirecti
 
 /** parseMoneyInput 算出来的结果。 */
 export interface ParsedMoney {
-  /** 带正负号的分：开头写 + 是收入（正），没写或写 - 是支出（负）。 */
+  /** 带正负号的分：正是收入，负是支出；算式算出 0 时是 0（不让存）。 */
   cents: number;
-  /** 开头写的符号；没写是 null（按支出算）。 */
-  sign: '+' | '-' | null;
-  /** 是不是算式（不止一个数）：是的话预览写成「= −¥34.19」。 */
+  /** 是不是算式（不止一个数）：是的话预览写成「= −¥328.20」。 */
   isExpression: boolean;
 }
 
@@ -49,36 +47,30 @@ function toScaled(int: string, frac: string, scale: number): bigint {
 }
 
 /**
- * 解析输入框里的金额，可以写加减算式（docs/MONEY.md「填金额」）。返回：
- * - ParsedMoney：开头的符号只定收支，后面的算式算金额：
- *   「35.67+5.64-7.12」→ −¥34.19（不加符号是支出），「+100-20」→ +¥80，「-35」→ −¥35；
+ * 解析输入框里的金额，可以写加减算式（docs/MONEY.md「填金额」）。每个数自带符号：不带符号是负（支出），
+ * 带 + 是正（收入），带 - 是负；加起来正的是收入，负的是支出。返回：
+ * - ParsedMoney：「334.76+6.56」→ −¥328.20，「35.67+5.64-7.12」→ −¥37.15，「+100-20」→ +¥80，「+2000」→ +¥2,000；
+ *   算式算出 0（「3-3」「+5-5」）cents 是 0，不让存；
  * - null：空的、只有一个符号、单独一个 0（清掉）；
- * - 'invalid'：认不出（「三十」「35元左右」「35+」「1e9」）；
- * - 'nonpositive'：算式算出来是 0 或负数（「5-10」「3-3」），不让存。
+ * - 'invalid'：认不出（「三十」「35元左右」「35+」「1e9」）。
  *
  * 只认 + 和 -，数可以带小数；空格、千分位逗号、全角＋－。、各种减号、每个数前面的 ¥ 和后面的「元」「块」「rmb」都认。
  * 用整数算（BigInt，按最长的小数位放大），最后四舍五入到分，不会有 0.1+0.2 那种浮点误差。
  */
-export function parseMoneyInput(text: string): ParsedMoney | null | 'invalid' | 'nonpositive' {
-  let s = text
-    .normalize('NFKC')
-    .replace(/\s+/g, '')
-    .replace(/[，,]/g, '')
-    .replace(/[。]/g, '.')
-    .replace(/[−–—﹣]/g, '-')
-    .replace(/(?:rmb|cny)/gi, '¥');
+export function parseMoneyInput(text: string): ParsedMoney | null | 'invalid' {
+  let s = normalizeMoneyText(text);
   if (!s) return null;
   // 「¥+100」「¥-35」：¥ 写在符号前面也认
   s = s.replace(/^¥([+-])/, '$1¥');
-  let sign: '+' | '-' | null = null;
+  // 第一个数：不带符号是负（支出）
+  let neg = true;
   if (s[0] === '+' || s[0] === '-') {
-    sign = s[0] as '+' | '-';
+    neg = s[0] === '-';
     s = s.slice(1);
   }
   if (!s) return null;
   const termRe = /^¥?(?:(\d+)(?:\.(\d*))?|\.(\d+))(?:元|块|¥)?/;
   const terms: { neg: boolean; int: string; frac: string }[] = [];
-  let neg = false;
   for (;;) {
     const m = termRe.exec(s);
     if (!m) return 'invalid';
@@ -96,13 +88,23 @@ export function parseMoneyInput(text: string): ParsedMoney | null | 'invalid' | 
   // 四舍五入到分（0.5 分往远离 0 的方向进）
   const div = 10n ** BigInt(scale - 2);
   const absSum = sum < 0n ? -sum : sum;
-  let centsBig = (absSum + div / 2n) / div;
-  if (sum < 0n) centsBig = -centsBig;
+  let absCents = (absSum + div / 2n) / div;
   const isExpression = terms.length > 1;
-  if (isExpression && centsBig <= 0n) return 'nonpositive';
-  if (centsBig === 0n) return null;
-  const abs = centsBig > BigInt(MONEY_MAX_CENTS) ? MONEY_MAX_CENTS : Number(centsBig);
-  return { cents: sign === '+' ? abs : -abs, sign, isExpression };
+  if (absCents === 0n) return isExpression ? { cents: 0, isExpression } : null;
+  if (absCents > BigInt(MONEY_MAX_CENTS)) absCents = BigInt(MONEY_MAX_CENTS);
+  const abs = Number(absCents);
+  return { cents: sum < 0n ? -abs : abs, isExpression };
+}
+
+/** 统一写法：去空格和千分位逗号，全角转半角，各种减号转「-」，rmb / cny 当 ¥。 */
+function normalizeMoneyText(text: string): string {
+  return text
+    .normalize('NFKC')
+    .replace(/\s+/g, '')
+    .replace(/[，,]/g, '')
+    .replace(/[。]/g, '.')
+    .replace(/[−–—﹣]/g, '-')
+    .replace(/(?:rmb|cny)/gi, '¥');
 }
 
 /** 输入框里显示的样子：支出不带符号（「35.50」），收入前面加 +（「+2000」）。不带 ¥。 */
@@ -113,15 +115,29 @@ export function moneyInputText(cents: number | null | undefined): string {
   return cents > 0 ? `+${t}` : t;
 }
 
-/** 输入框开头的符号换成这个方向：收入加「+」，支出去掉开头的符号（不加符号就是支出）。 */
-export function withMoneyDirection(text: string, direction: MoneyDirection): string {
-  const rest = text.replace(/^\s*[+\-−–—＋－﹣]\s*/, '');
-  return direction === 'income' ? `+${rest}` : rest;
+/**
+ * 把每一项的符号翻过来（点另一个收支按钮时用），算出来的金额正负对调：
+ * 第一项不带符号的加 +，带 + 的去掉符号，带 - 的改成 +；后面的 + 换成 -，- 换成 +。
+ * 「334.76+6.56」→「+334.76-6.56」，「+100-20」→「100+20」，空的 →「+」，「+」→ 空的。
+ */
+export function flipMoneyInput(text: string): string {
+  const m = /^(\s*¥?\s*)([+\-−–—＋－﹣]?)(\s*)/.exec(text)!;
+  const lead = m[2] === '' ? '+' : /[+＋]/.test(m[2]) ? '' : '+';
+  const rest = text.slice(m[0].length).replace(/[+\-−–—＋－﹣]/g, (c) => (/[+＋]/.test(c) ? '-' : '+'));
+  return `${m[1]}${lead}${rest}`;
 }
 
-/** 输入框现在是哪个方向：开头写了 + 是收入，别的都是支出。 */
-export function moneyDirectionOfInput(text: string): MoneyDirection {
-  return /^\s*[+＋]/.test(text) ? 'income' : 'expense';
+/**
+ * 输入框现在是哪个方向，跟着算出来的结果走：正的是收入，负的是支出。
+ * 空的算支出，只写了一个 + 算收入；认不出或算出 0 是 null（界面沿用上一次的方向）。
+ */
+export function moneyDirectionOfInput(text: string): MoneyDirection | null {
+  const s = normalizeMoneyText(text).replace(/^¥/, '');
+  if (s === '+') return 'income';
+  if (s === '' || s === '-') return 'expense';
+  const r = parseMoneyInput(text);
+  if (!r || r === 'invalid' || !r.cents) return null;
+  return r.cents > 0 ? 'income' : 'expense';
 }
 
 /** 不带正负号的金额：「¥35」「¥35.50」「¥1,299」。 */

@@ -1982,8 +1982,6 @@ export const MESSAGES: Record<string, MessageValue> = {
   "类型分组|支出": "Pengeluaran",
   "类型分组|收入": "Pemasukan",
   "金额（元）": "Jumlah (CNY)",
-  "看不懂这个金额。可以写数字或加减算式，比如 {example}": "Jumlahnya tidak terbaca. Ketik angka atau hitungan seperti {example}.",
-  "算出来要大于 0。开头的 + 或 - 只定收支": "Hasilnya harus lebih dari 0. Tanda + atau - di depan hanya menentukan pemasukan atau pengeluaran.",
   "只记人民币。不加符号是支出，收入前面加 +，也能写加减算式。": "Hanya dalam yuan (CNY). Tanpa tanda berarti pengeluaran; tambahkan + di depan untuk pemasukan. Bisa juga menulis hitungan.",
   "导航|成本": "Biaya",
   "按什么时段看": "Periode",

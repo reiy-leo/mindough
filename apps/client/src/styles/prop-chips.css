@@ -270,19 +270,11 @@
   /* 16px：iOS 上小于这个会自动放大页面 */
   font-size: 16px;
 }
-.money-input.is-invalid .input {
-  border-color: var(--danger);
-}
-.money-preview.is-expense,
-.money-preview.is-invalid {
+.money-preview.is-expense {
   color: var(--danger);
 }
 .money-preview {
   text-wrap: pretty;
-}
-/* 提示里的算式例子不在 - 处断行 */
-.money-example {
-  white-space: nowrap;
 }
 .money-preview.is-income {
   color: var(--success);
