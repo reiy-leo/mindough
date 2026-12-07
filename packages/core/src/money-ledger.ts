@@ -122,9 +122,10 @@ export function moneyInputText(cents: number | null | undefined): string {
  */
 export function flipMoneyInput(text: string): string {
   const m = /^(\s*¥?\s*)([+\-−–—＋－﹣]?)(\s*)/.exec(text)!;
-  const lead = m[2] === '' ? '+' : /[+＋]/.test(m[2]) ? '' : '+';
+  const sign = m[2] ?? '';
+  const lead = /[+＋]/.test(sign) ? '' : '+';
   const rest = text.slice(m[0].length).replace(/[+\-−–—＋－﹣]/g, (c) => (/[+＋]/.test(c) ? '-' : '+'));
-  return `${m[1]}${lead}${rest}`;
+  return `${m[1] ?? ''}${lead}${rest}`;
 }
 
 /**
