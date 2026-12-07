@@ -1289,6 +1289,9 @@ html[data-skin] .is-closed .row-main .row-title[class*='is-mark-'] {
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
+.meta-money {
+  font-variant-numeric: tabular-nums;
+}
 .meta-related {
   color: var(--text-3);
   font-variant-numeric: tabular-nums;

@@ -8,7 +8,7 @@ import { toggleCheckIn, toggleDone, toggleMyDay } from '../lib/actions';
 import { STATE_CLASS, viewOf } from '../lib/view';
 import { useLocked } from '../lib/strict';
 import { MoodIcon } from './journal/MoodIcon';
-import { isMoodId, moodLabel } from '@mindough/core';
+import { formatCny, formatSignedCny, isMoodId, moodLabel } from '@mindough/core';
 import { isDragPress } from '../lib/drag-guard';
 import { installLongPressGuard, longPressNow, longPressStillValid, movedTooFar } from '../lib/long-press';
 import { typeIcon } from '../lib/icons';
@@ -251,6 +251,12 @@ export function TaskRow({ store, task, showGroup = true, showDate = false, showM
           {isMoodId(task.mood) && (
             <HoverTip className="meta-mood" tip={tr('心情：{label}', { label: moodLabel(task.mood) })}>
               <MoodIcon mood={task.mood} size={14} />
+            </HoverTip>
+          )}
+          {/* 金额（Rei 2026-12-07）：心情后面写「−¥32.50」「+¥200」，跟别的 meta 同色，悬停看「支出 ¥32.50」；没记或 0 不显示 */}
+          {!!task.money_cents && (
+            <HoverTip className="meta-money" tip={task.money_cents < 0 ? tr('支出 {amount}', { amount: formatCny(task.money_cents) }) : tr('收入 {amount}', { amount: formatCny(task.money_cents) })}>
+              {formatSignedCny(task.money_cents)}
             </HoverTip>
           )}
           {relatedCount > 0 && (
