@@ -332,4 +332,6 @@ export function seedDemo(store: Store): void {
     for (const t of [m3, p2, water, c1, c3].reverse()) store.addToMyDay(t.id, today);
     void call;
   });
+  // 合并重叠类型（Rei 2026-12-07）：演示库建出来就是并好的样子（读书 → 书籍…），下次打开不用再并
+  store.mergeOverlappingCategories();
 }

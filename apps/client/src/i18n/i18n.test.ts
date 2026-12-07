@@ -31,7 +31,7 @@ const SKIP = [
   'pinyin-polyphone.ts', // 拼音搜索的多音字表（只用来对搜索词，不显示）
 ];
 /** 数据文件：里面的中文都要在 DATA_EN（显示时 dataLabel 翻译）。 */
-const DATA_FILES = ['seed/builtin-types.ts', 'seed/builtin-checkin-categories.ts', 'links.ts'];
+const DATA_FILES = ['seed/builtin-types.ts', 'seed/builtin-checkin-categories.ts', 'seed/category-notes.ts', 'seed/category-overlap.ts', 'links.ts'];
 
 const skip = (p: string) => SKIP.some((s) => p.includes(s)) || DATA_FILES.some((s) => p.endsWith(s));
 const rel = (p: string) => path.relative(path.resolve(CLIENT, '../../..'), p);

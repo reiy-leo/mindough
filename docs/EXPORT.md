@@ -13,7 +13,9 @@ Mindough 2026-10-16/              zip 里的根文件夹（导入时自动去掉
   _meta/
     mindough.json                 格式标记：{ "format": "mindough-markdown", "version": 1, exported_at, device, counts }
     types.json                    资料库（界面叫法，代码里是任务类型 task_type；内置 + 自定义，含归档的；整行，不含 updated_at / deleted；归档写 "archived": true，导入也认旧文件的 "hidden"）
-    categories.json               类型（2026-10-26 打卡分类和项目分类合成的一套；含不显示的；name、color、icon、builtin、hidden、sort、merged_into）。
+    categories.json               类型（2026-10-26 打卡分类和项目分类合成的一套；含不显示的；name、color、icon、builtin、hidden、sort、merged_into、note）。
+                                  note 是注释（2026-12-07）：场景用顿号连起来，如 "早餐、午饭"；空串是没写（自带类型显示默认注释，默认的不写进文件）。
+                                  导入时顿号、逗号、分号都认，统一成顿号；旧文件没有 note 当空
                                   旧文件的 checkin-categories.json 导入时还认：按原 id 并进类型，同名的并成一个
     checkins.json                 打卡记录（每条 start / pause / resume / stop / add 事件，带 id）
     assets.json                   用到的图片的 asset 行；有文件的写 "file": "assets/…"

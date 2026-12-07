@@ -67,6 +67,7 @@ export const FORMER_BUILTIN_CATEGORIES: readonly Category[] = SEED.map(([n, , na
   hidden: false,
   sort: i + 1,
   merged_into: null,
+  note: '',
 }));
 const FORMER_BY_ID = new Map(FORMER_BUILTIN_CATEGORIES.map((c) => [c.id, c]));
 /** 原来内置的那一行的定义（不是原内置 id 返回 undefined）。 */
@@ -91,6 +92,7 @@ export const PIN_CATEGORY: Category = {
   hidden: false,
   sort: SEED.length + 1,
   merged_into: null,
+  note: '',
 };
 /**
  * 标记类的内置类型（Rei 2026-11-12 04:41「内置类型再添加几个"收藏"（任务列表中任务标题是黑黄色）、"紧急"（……黑红色）、"重要"（……黑蓝色）」）。
@@ -111,6 +113,7 @@ const mark = (id: string, name: string, icon: string, color: string, sort: numbe
   hidden: false,
   sort,
   merged_into: null,
+  note: '',
 });
 export const STAR_CATEGORY = mark(STAR_CATEGORY_ID, '收藏', 'star', '#f5a623', SEED.length + 2);
 export const URGENT_CATEGORY = mark(URGENT_CATEGORY_ID, '紧急', 'siren', '#e5484d', SEED.length + 3);

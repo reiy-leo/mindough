@@ -24,6 +24,7 @@ import { isDateKey, journalEntryId } from '../journal';
 import { migratedPostId, parseJournalDay } from '../journal-feed';
 import { isFileKey, safeFileName } from '../attachments';
 import { categoryFromCheckin, fillCategory } from '../categories';
+import { normalizeCategoryNote } from '../category-notes';
 import { formerBuiltinCategory } from '../seed/builtin-checkin-categories';
 import { cleanMilestoneName } from '../milestone';
 import { cleanRole } from '../library-link';
@@ -343,7 +344,7 @@ export function planImport(store: Store, input: readonly ArchiveFile[], opts: Im
       const c = r as unknown as Category;
       archiveCats.add(c.id);
       // 类型（统一的分类）：旧文件只有 name、color，其余补默认
-      const { updated_at: _u, deleted: _d, ...cat } = fillCategory({ id: c.id, updated_at: '', deleted: false, name: c.name, color: str(c.color) ?? '#8e8e93', icon: str(c.icon) ?? '', builtin: c.builtin === true, hidden: c.hidden === true, sort: num(c.sort) ?? undefined, merged_into: str(c.merged_into) ?? null } as Category);
+      const { updated_at: _u, deleted: _d, ...cat } = fillCategory({ id: c.id, updated_at: '', deleted: false, name: c.name, color: str(c.color) ?? '#8e8e93', icon: str(c.icon) ?? '', builtin: c.builtin === true, hidden: c.hidden === true, sort: num(c.sort) ?? undefined, merged_into: str(c.merged_into) ?? null, note: normalizeCategoryNote(str(c.note) ?? '') } as Category);
       add('extra', 'category', '_meta/categories.json', c.name, fresh<Omit<Category, 'updated_at' | 'deleted'>>(cat));
     }
     for (const r of rowsOf('_meta/prefs.json', (r) => typeof r.key === 'string')) {

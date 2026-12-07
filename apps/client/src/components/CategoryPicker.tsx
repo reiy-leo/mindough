@@ -2,7 +2,9 @@
  * 类型选择（Rei 2026-10-28「类型可以做成可搜索、多选的下拉列表」「一个任务可以关联多个类型」，docs/MULTI-TYPE.md）。
  * 任务属性胶囊「类型」、新建面板用多选；项目还是一个类型，用同一个列表的单选。
  *
- * - 顶上一个输入框：已选的类型是可删的小标签排在框里，后面接着打字搜（名字、英文名、拼音首字母都能搜，复用方案 C 的 category-prefs）。
+ * - 顶上一个输入框：已选的类型是可删的小标签排在框里，后面接着打字搜（名字、英文名、拼音首字母都能搜，复用方案 C 的 category-prefs；
+ *   注释里的场景也能搜到，排在名字对上的后面，Rei 2026-12-07）。
+ * - 每行名字后面跟着这个类型的注释（小号灰字，一行放不下省略），好分清该挑哪个。
  * - 不搜时：「常用」「最近用过」排在前面，其余按分组（身体、生活、学习和工作、爱好、人、自己建的、其他、内置）。
  * - 每行前面是勾选框，点一下勾上 / 去掉，列表不收起；单选点了就收起。
  * - 键盘：↑↓ 移动，回车勾选，输入框空着时退格去掉最后一个；Esc 关掉。
@@ -16,7 +18,7 @@ import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type K
 import { Button as RacButton } from 'react-aria-components';
 import { Check, ChevronDown, Plus, Search, X } from 'lucide-react';
 import { PopoverPanel } from '../ui/primitives';
-import { categoryGroupOf, categoryIcon, categoryMatchRank, categoryMatches, dataEnglish, exclusiveMarks, isBuiltinCategory, normCategoryName, type Category, type Store } from '@mindough/core';
+import { categoryGroupOf, categoryIcon, categoryMatchRank, categoryMatches, categoryNoteMatches, categoryNoteTerms, categoryNoteText, dataEnglish, exclusiveMarks, isBuiltinCategory, normCategoryName, type Category, type Store } from '@mindough/core';
 import { typeIcon } from '../lib/icons';
 import { navigate } from '../lib/router';
 import { dataLabel, tr, trc } from '../lib/i18n';
@@ -26,6 +28,21 @@ export const NO_CATEGORY = '__none';
 
 /** 搜索用的几个名字：存着的、当前语言的、英文的。 */
 export const categoryNames = (c: Pick<Category, 'name'>) => [c.name, dataLabel(c.name), dataEnglish(c.name)];
+
+/**
+ * 搜类型（Rei 2026-12-07 起也按注释搜）：名字对上的（含拼音）照旧；名字对不上、注释里有场景包含搜索词的也算，排在名字对上的后面。
+ * 返回排序分：0 名字开头、1 名字包含、2 拼音、3 注释；对不上是 -1。
+ */
+export function categorySearchRank(c: Pick<Category, 'id' | 'name' | 'note'>, term: string): number {
+  if (categoryMatches(categoryNames(c), term)) return categoryMatchRank(categoryNames(c), term);
+  return categoryNoteMatches(categoryNoteTerms(c), term) ? 3 : -1;
+}
+
+/** 类型的注释（小号灰字，跟在名字后面）：没有注释不出。 */
+export function CategoryNote({ c, className = 'cat-note' }: { c: Pick<Category, 'id' | 'name' | 'note'>; className?: string }) {
+  const text = categoryNoteText(c);
+  return text ? <span className={className}>{text}</span> : null;
+}
 
 /** 类型小标签：图标 + 名称，颜色跟随类型。 */
 /** plain：不用类型色当字色、跟着外面走（筛选胶囊里底色已经是类型色，Rei 2026-11-01）。 */
@@ -105,11 +122,11 @@ export function CategoryList({
       // 已选的不显示类型也搜得到（好去掉）
       const pool = [...all, ...selected.filter((c) => !all.some((x) => x.id === c.id))];
       const hits = pool
-        .filter((c) => categoryMatches(categoryNames(c), term))
+        .filter((c) => categorySearchRank(c, term) >= 0)
         .sort(
           (a, b) =>
             Number(isBuiltinCategory(a)) - Number(isBuiltinCategory(b)) ||
-            categoryMatchRank(categoryNames(a), term) - categoryMatchRank(categoryNames(b), term) ||
+            categorySearchRank(a, term) - categorySearchRank(b, term) ||
             (order.get(a.id) ?? 999) - (order.get(b.id) ?? 999),
         );
       const exact = store.categories(true).some((c) => categoryNames(c).some((n) => normCategoryName(n) === normCategoryName(q)));
@@ -254,6 +271,7 @@ export function CategoryList({
                     {on && <Check size={12} strokeWidth={3} />}
                   </span>
                   <CategoryLabel c={r.c} />
+                  <CategoryNote c={r.c} className="cat-option-note" />
                 </li>
               );
             })}

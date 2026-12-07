@@ -156,7 +156,8 @@ export function bindSync(store: Store): () => void {
     else if (a.status === 'out' || a.status === 'unavailable') {
       void stopSync();
       // 没登录就不会有第一次同步：收支类别在这里补（Rei 2026-12-06，core Store.seedMoneyCategoriesOnce，本机只补一次）
-      void store.seedMoneyCategoriesOnce('local').catch(() => {});
+      // 合并重叠类型（Rei 2026-12-07）同理，接着补完收支类别再并
+      void store.seedMoneyCategoriesOnce('local').then(() => store.mergeOverlappingCategoriesOnce('local')).catch(() => {});
     }
     // loading / offline：保持现状
   };

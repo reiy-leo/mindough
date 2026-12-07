@@ -71,7 +71,10 @@ import { collectDataImages, replaceDataUrl, replaceInValue, type DataImageRef } 
 import { cleanMilestoneName, milestoneNameKey, sortMilestones } from './milestone';
 import { cleanRole, libraryLinkId, sortCredits, sortFilmography } from './library-link';
 import { buildLedger, countsInLedger, ledgerCategoryOf, moneyDay, normalizeMoneyCents, type Ledger, type LedgerEntry, type Period } from './money-ledger';
-import { MONEY_CATEGORIES } from './seed/money-categories';
+import { MONEY_CATEGORIES, MONEY_KEPT_CATEGORIES, RETIRED_MONEY_CATEGORY_IDS, RETIRED_MONEY_CATEGORY_NAMES } from './seed/money-categories';
+import { RETIRED_FORMER_CATEGORY_IDS } from './seed/category-overlap';
+import { planOverlapMerges } from './category-overlap';
+import { normalizeCategoryNote } from './category-notes';
 export interface StoreOptions {
   deviceId?: string;
   now?: () => Date;
@@ -136,6 +139,8 @@ export class MergeError extends Error {
 export const CHECKIN_BACKFILL_META = 'checkin_backfill_v1';
 /** 收支类别补过了（本机标记，见 Store.seedMoneyCategoriesOnce）。 */
 export const MONEY_CATEGORIES_META = 'money_categories_seeded';
+/** 合并重叠类型做过了（本机标记，见 Store.mergeOverlappingCategoriesOnce，2026-12-07）。 */
+export const CATEGORY_OVERLAP_META = 'category_overlap_v1';
 
 /** 老版本自动标成完成的重复倒数日记录，一次性改回待办做过了（本机 meta，不同步；Rei 2026-11-13 08:38）。 */
 export const COUNTDOWN_RECORD_UNDONE_META = 'countdown_record_undone_v1';
@@ -273,6 +278,8 @@ export class Store {
     await store.restoreAutoDoneCountdownRecordsOnce('open');
     // 收支类别（Rei 2026-12-06）：老用户打开就补；新设备空库等第一次同步拉完，或客户端在没登录时补（'local'）
     await store.seedMoneyCategoriesOnce('open');
+    // 合并重叠类型（Rei 2026-12-07）：同上，老用户打开就并；新设备空库等第一次同步拉完
+    await store.mergeOverlappingCategoriesOnce('open');
     return store;
   }
 
@@ -417,6 +424,8 @@ export class Store {
       const row = { ...c.row, updated_at: this.clock.tick() };
       // 内置类型（置顶、收藏、紧急、重要）锁定（Rei 2026-11-12 04:20 / 04:41）：不管哪条路径写它，名字、图标、颜色、不显示都按内置定义写
       if (c.table === 'category' && isBuiltinCategory(row.id)) Object.assign(row, canonicalBuiltinCategory(row as Category));
+      // 类型的注释（v27）：空也写上，和重开后读回的样子一致
+      if (c.table === 'category' && typeof (row as Category).note !== 'string') (row as Category).note = '';
       // 类型：旧客户端只认 checkin_category_id，写任务时抄一份过去
       if (c.table === 'task' && (row as Task).category_id !== undefined) (row as Task).checkin_category_id = (row as Task).category_id;
       // 多类型与多资料：任务行总带着单值的签名（见 task-refs.ts）
@@ -695,7 +704,7 @@ export class Store {
   private reviveFormerCategories(changes?: readonly Change[]): void {
     const want = new Set<string>();
     const add = (id: unknown) => {
-      if (typeof id === 'string' && !this.tables.category.has(id) && formerBuiltinCategory(id)) want.add(id);
+      if (typeof id === 'string' && !this.tables.category.has(id) && (formerBuiltinCategory(id) || RETIRED_MONEY_CATEGORY_IDS[id])) want.add(id);
     };
     const scan = (table: TableName, row: BaseRow) => {
       if (row.deleted) return;
@@ -711,7 +720,20 @@ export class Store {
       for (const g of this.tables.group.values()) scan('group', g);
     }
     if (!want.size) return;
-    const rows = [...want].map((id) => ({ ...formerBuiltinCategory(id)! }));
+    // 并掉的（采购、餐饮、娱乐、医疗、教育、理财收益，2026-12-07）补成并进留下那个的墓碑，留下的那个本机没有就一起补上
+    const retiredTo = (id: string) => RETIRED_FORMER_CATEGORY_IDS[id] ?? RETIRED_MONEY_CATEGORY_IDS[id];
+    for (const id of [...want]) {
+      const to = retiredTo(id);
+      if (to && !this.tables.category.has(to)) want.add(to);
+    }
+    const defOf = (id: string): Category | undefined => formerBuiltinCategory(id) ?? MONEY_CATEGORIES.find((c) => c.id === id);
+    const rows = [...want].flatMap((id): Category[] => {
+      const to = retiredTo(id);
+      if (to) return [{ ...(defOf(id) ?? { ...defOf(to)!, id, name: RETIRED_MONEY_CATEGORY_NAMES[id] ?? '' }), deleted: true, merged_into: to }];
+      const d = defOf(id);
+      return d ? [{ ...d }] : [];
+    });
+    if (!rows.length) return;
     for (const r of rows) this.tables.category.set(r.id, r);
     this._version++;
     this.pending = this.pending.then(() => this.adapter.applyChanges(rows.map((row) => ({ table: 'category' as const, row })))).catch((err) => this.opts.onError?.(err));
@@ -2526,14 +2548,9 @@ export class Store {
     return g === 'expense' || g === 'income';
   }
 
-  /** 成本页这件任务归哪个类型（money-ledger.ts ledgerCategoryOf）：第一个收支类别，没有就第一个主类型，都没有 null。 */
+  /** 成本页这件任务归哪个类型（money-ledger.ts ledgerCategoryOf，2026-12-07 起）：第一个类型（不算置顶、收藏这些标记），没有 null。不看分组。 */
   ledgerCategoryOf(task: Pick<Task, 'id' | 'category_id'>): string | null {
-    const overrides = this.categoryGroupOverrides();
-    const ids = this.categoryIdsOfTask(task).filter((c) => !isMarkerCategory(c));
-    return ledgerCategoryOf(ids, (c) => {
-      const g = categoryGroupOf(c, overrides);
-      return g === 'expense' || g === 'income';
-    });
+    return ledgerCategoryOf(this.categoryIdsOfTask(task).filter((c) => !isMarkerCategory(c)));
   }
 
   /** 记了钱、算进成本的全部任务（含归档项目里的），每件一笔。 */
@@ -2972,11 +2989,11 @@ export class Store {
    * 一般走 seedMoneyCategoriesOnce；演示数据直接调它。
    */
   ensureMoneyCategories(): Category[] {
-    const rows = [...this.tables.category.values()];
     const add: Category[] = [];
-    for (const def of MONEY_CATEGORIES) {
+    // 2026-12-07 起：库里已有同名的也补（不再跳过），补完由同名合并把自己建的那个并进固定 id 这行（survivorOrder），
+    // 不然像「购物」那样被跳过，收支类别里就缺一个。指向原内置类型的（饮食、玩乐、健康、学习、理财）本机没有那一行也补上。
+    for (const def of [...MONEY_CATEGORIES, ...MONEY_KEPT_CATEGORIES]) {
       if (this.tables.category.has(def.id)) continue;
-      if (categoryNameTaken(rows, def.name)) continue;
       add.push({ ...def });
     }
     if (!add.length) return add;
@@ -3001,7 +3018,50 @@ export class Store {
       if (!hasData) return 0;
     }
     const n = this.ensureMoneyCategories().length;
+    // 补出来的和库里自己建的同名类型并成一个（固定 id 留下）
+    if (n) this.settleCategories();
     await this.adapter.setMeta(MONEY_CATEGORIES_META, new Date().toISOString());
+    await this.flush();
+    return n;
+  }
+
+  /**
+   * 合并意思重叠的类型（Rei 2026-12-07 同意，category-overlap.ts / seed/category-overlap.ts）：餐饮 → 饮食、采购 → 购物、娱乐 → 玩乐、
+   * 医疗 → 健康、教育 → 学习、理财收益 → 理财、读书 → 书籍、观影 → 影视。先按 id 补齐收支类别（以前因为同名被跳过的这次补上），
+   * 再按规则并，最后跑一遍同名合并和引用改写（settleCategories）。被并的打墓碑记 merged_into，任务、项目跟着搬到留下的。
+   * 返回并掉了几行。重放安全：再跑一遍是空操作。
+   */
+  mergeOverlappingCategories(): number {
+    this.ensureMoneyCategories();
+    const defOf = (id: string): Category | undefined => {
+      const d = formerBuiltinCategory(id) ?? MONEY_CATEGORIES.find((c) => c.id === id);
+      return d ? { ...d } : undefined;
+    };
+    const plan = planOverlapMerges([...this.tables.category.values()], defOf);
+    const rows: Array<{ table: TableName; row: BaseRow }> = [];
+    let n = 0;
+    for (const m of plan) {
+      if (m.survivorChanged) rows.push({ table: 'category', row: m.survivor as BaseRow });
+      for (const l of m.losers) rows.push({ table: 'category', row: { ...l, deleted: true, merged_into: m.survivor.id } as BaseRow });
+      n += m.losers.length;
+    }
+    if (rows.length) this.write(rows);
+    this.settleCategories();
+    return n;
+  }
+
+  /**
+   * 合并重叠类型每台设备做一次（本机标记 category_overlap_v1）。时机同 seedMoneyCategoriesOnce：
+   * 'open' 本机已有自己的数据才做；新设备空库等第一次同步拉完（'sync'）；没登录时客户端调（'local'）。
+   */
+  async mergeOverlappingCategoriesOnce(trigger: 'open' | 'sync' | 'local'): Promise<number> {
+    if (await this.adapter.getMeta(CATEGORY_OVERLAP_META)) return 0;
+    if (trigger === 'open') {
+      const hasData = [...this.tables.task.values()].some((t) => !t.deleted) || [...this.tables.category.values()].some((c) => !c.deleted && !isBuiltinCategory(c.id));
+      if (!hasData) return 0;
+    }
+    const n = this.mergeOverlappingCategories();
+    await this.adapter.setMeta(CATEGORY_OVERLAP_META, new Date().toISOString());
     await this.flush();
     return n;
   }
@@ -3421,7 +3481,9 @@ export class Store {
 
   /** 标成「常用」的类型 id（同步偏好 category.frequent，按设成常用的先后）。内置类型不算（老客户端设过也不算）。 */
   frequentCategoryIds(): string[] {
-    return frequentCategoryIds(this.pref(CATEGORY_FREQUENT_PREF)).filter((id) => !isBuiltinCategory(id));
+    // 并掉的类型顺着 merged_into 算到留下的那个（合并重叠类型后，常用的「餐饮」就是常用的「饮食」）
+    const ids = frequentCategoryIds(this.pref(CATEGORY_FREQUENT_PREF)).map((id) => this.resolveCat(id) ?? id);
+    return [...new Set(ids)].filter((id) => !isBuiltinCategory(id));
   }
 
   /** 常用 / 普通 / 不显示。内置类型永远是普通。 */
@@ -3548,14 +3610,16 @@ export class Store {
     const taken = this.categoryNameTaken(n);
     if (taken) return taken.hidden ? this.update('category', taken.id, { hidden: false }) : taken;
     const sort = this.list('category').reduce((m, c) => Math.max(m, c.sort), 0) + 1;
-    return this.insert('category', { name: n, icon, color, builtin: false, hidden: false, sort, merged_into: null });
+    return this.insert('category', { name: n, icon, color, builtin: false, hidden: false, sort, merged_into: null, note: '' });
   }
 
   /** 改名 / 颜色 / 图标 / 不显示。改成别的类型已经用的名字时不改名，返回 false。内置类型（置顶、收藏、紧急、重要）不能改，返回 false。 */
-  updateCategory(id: string, patch: Partial<Pick<Category, 'name' | 'icon' | 'color' | 'hidden'>>): boolean {
+  updateCategory(id: string, patch: Partial<Pick<Category, 'name' | 'icon' | 'color' | 'hidden' | 'note'>>): boolean {
     const cur = this.get('category', id);
     if (!cur || isBuiltinCategory(cur)) return false;
     const next = { ...patch };
+    // 注释（v27）：统一成顿号连起来的场景（category-notes.ts）
+    if (next.note !== undefined) next.note = normalizeCategoryNote(next.note);
     if (next.name !== undefined) {
       next.name = next.name.trim();
       if (!next.name || this.categoryNameTaken(next.name, id)) return false;

@@ -1674,4 +1674,8 @@ export const EN: Record<string, EnValue> = {
   "在任务详情的「+」里选「金钱」，记下花了多少、挣了多少。": "In a task’s details, choose “Money” from “+” to record what you spent or earned.",
   "{length} 笔": (p) => n(p.length, 'entry', 'entries'),
   "占 {pct}%": "{pct}% of total",
+  // ── 类型的注释（Rei 2026-12-07）──
+  "注释": "Note",
+  "常用场景，比如：早餐、午饭、外卖": "Common uses, e.g. breakfast, lunch, takeout",
+  "用顿号或逗号隔开。选类型时显示在名字后面，也能按它搜到。": "Separate with commas. Shown after the name when you pick a category, and searchable.",
 };

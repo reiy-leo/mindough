@@ -162,7 +162,7 @@ export function applyDida(store: Store, plan: DidaPlan, opts: DidaOptions): Dida
     const hit = catsByName.get(normalizeName(folder));
     if (hit) return hit;
     const id = categoryIdOf(folder);
-    put('category', fresh<Omit<Category, 'updated_at' | 'deleted'>>({ id, name: folder, color: colorOf(folder), icon: '', builtin: false, hidden: false, sort: LEGACY_CATEGORY_SORT, merged_into: null }));
+    put('category', fresh<Omit<Category, 'updated_at' | 'deleted'>>({ id, name: folder, color: colorOf(folder), icon: '', builtin: false, hidden: false, sort: LEGACY_CATEGORY_SORT, merged_into: null, note: '' }));
     catsByName.set(normalizeName(folder), id);
     return id;
   };

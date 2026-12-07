@@ -4,7 +4,7 @@
  *
  * - 宽屏左右两栏：左边是 CategoryList（搜索 + 按分组排），右边是选中类型的详情（#/types/<id>）。
  * - 窄屏先列表，点一行整页推进详情，顶上「全部类型」返回。
- * - 详情：图标块（点开换颜色和图标）+ 直接改的名字；常用 / 普通 / 不显示三档；分组（可搜索的下拉，能新建分组，components/CategoryGroupCombo；原叫「大类」，Rei 2026-11-12 改名）；下面是用到它的任务和项目。
+ * - 详情：图标块（点开换颜色和图标）+ 直接改的名字；注释（这个类型包括的常用场景，Rei 2026-12-07，失焦或回车存，core category-notes.ts）；常用 / 普通 / 不显示三档；分组（可搜索的下拉，能新建分组，components/CategoryGroupCombo；原叫「大类」，Rei 2026-11-12 改名）；下面是用到它的任务和项目。
  * - 没有页头（Rei 2026-11-12 02:14）：读屏留 h1，手机顶栏只有标题。
  * - 搜索框右边「列表 ⌄ / 图标 ⌄」下拉（Rei 2026-11-11 08:33 加在页头，原是 ···；2026-11-12 改成下拉，样子同打卡页「排列方式」；同天页头去掉后挪到搜索框这一行）：所有分组一起切，本机记住（lib/category-view）。图标 = 图标格子、名字在下。
  * - 键盘：⌘F 或直接打字聚焦搜索；⌘1 / ⌘2 / ⌘3 把高亮或打开的那个切成常用 / 普通 / 不显示。改动马上保存，改档能撤销。
@@ -12,9 +12,9 @@
  *   没有三档和分组，只有一行说明；⌘1/2/3 对它不起作用（store 也挡着）。
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button as RacButton, Input, TextField } from 'react-aria-components';
+import { Button as RacButton, Input, Label, TextField } from 'react-aria-components';
 import { ChevronLeft, Tags } from 'lucide-react';
-import { IMPORTANT_CATEGORY_ID, STAR_CATEGORY_ID, URGENT_CATEGORY_ID, isFinished, type Category, type CategoryState } from '@mindough/core';
+import { IMPORTANT_CATEGORY_ID, STAR_CATEGORY_ID, URGENT_CATEGORY_ID, categoryNoteDraft, categoryNoteToSave, isFinished, type Category, type CategoryState } from '@mindough/core';
 import { useStore } from '../store/StoreProvider';
 import { navigate } from '../lib/router';
 import { useSettings } from '../lib/settings';
@@ -127,10 +127,19 @@ function CategoryHead({ c }: { c: Category }) {
   const shown = dataLabel(c.name);
   const [name, setName] = useState(shown);
   const [note, setNote] = useState('');
+  // 注释：一开始填现在显示的样子（没写过的自带类型是默认场景，按界面语言）；和默认一样不存，改了才存
+  const draft = categoryNoteDraft(c);
+  const [scenes, setScenes] = useState(draft);
   useEffect(() => {
     setName(shown);
     setNote('');
   }, [shown, c.id]);
+  useEffect(() => setScenes(draft), [draft, c.id]);
+  const commitScenes = () => {
+    const next = categoryNoteToSave(c, scenes);
+    if (next !== null) store.updateCategory(c.id, { note: next });
+    setScenes(categoryNoteDraft({ ...c, note: next ?? c.note }));
+  };
   const commit = () => {
     const n = name.trim();
     if (!n || n === shown || n === c.name) return setName(shown);
@@ -175,6 +184,16 @@ function CategoryHead({ c }: { c: Category }) {
           {note}
         </p>
       )}
+      <TextField value={scenes} onChange={setScenes} className="field cat-head-scenes">
+        <Label className="field-label">{tr('注释')}</Label>
+        <Input
+          className="input"
+          placeholder={tr('常用场景，比如：早餐、午饭、外卖')}
+          onBlur={commitScenes}
+          onKeyDown={(e) => e.key === 'Enter' && !imeBusy(e.nativeEvent) && (e.target as HTMLInputElement).blur()}
+        />
+      </TextField>
+      <p className="foot-note cat-head-scenes-hint">{tr('用顿号或逗号隔开。选类型时显示在名字后面，也能按它搜到。')}</p>
       <div className="cat-head-props">
         <div className="field cat-head-state">
           <span className="field-label">{tr('显示方式')}</span>

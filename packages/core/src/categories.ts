@@ -21,6 +21,8 @@
 import { tr } from './i18n';
 import type { Category, CheckInCategory } from './types';
 import { MARK_ORDER, builtinCategoryDef, type TitleMark } from './seed/builtin-checkin-categories';
+import { OVERLAP_KEEP_IDS } from './seed/category-overlap';
+import { MONEY_CATEGORIES } from './seed/money-categories';
 
 /**
  * 是不是内置类型（锁定：名字、图标、颜色、分组、常用 / 普通 / 不显示都不能改）。只看 id：置顶、收藏、紧急、重要。
@@ -80,6 +82,8 @@ export function fillCategory(row: Partial<Category> & { id: string }, cur?: Part
     hidden: typeof r.hidden === 'boolean' ? r.hidden : cur?.hidden === true,
     sort: typeof r.sort === 'number' && Number.isFinite(r.sort) ? r.sort : typeof cur?.sort === 'number' ? cur.sort : LEGACY_CATEGORY_SORT,
     merged_into: r.merged_into === undefined ? (cur?.merged_into ?? null) : r.merged_into,
+    // 注释（v27）：老客户端推上来的行没有这一列，沿用本机的值，别冲掉
+    note: str(r.note) ?? str(cur?.note) ?? '',
   };
 }
 
@@ -96,6 +100,7 @@ export function categoryFromCheckin(c: CheckInCategory): Category {
     hidden: c.hidden === true,
     sort: c.sort,
     merged_into: null,
+    note: '',
   });
 }
 
@@ -118,11 +123,18 @@ export function resolveCategoryId(get: (id: string) => Category | undefined, id:
 }
 
 /**
- * 同名的几个里谁留下：内置类型（置顶、收藏、紧急、重要）永远留下（锁定，不能被并掉）；再按 builtin 列（原来内置的优先）、sort 小的、id 小的。
- * 只看行本身，各设备一致。
+ * 同名合并时优先留下的固定 id：合并重叠类型时留下的那几个（seed/category-overlap.ts）和收支类别（8002 段）。
+ * 这样迁移之后才同步到的同名类型（比如自己建的「购物」）并进固定的那行，和 category-overlap.ts 的挑法一致。
+ */
+const PREFERRED_SURVIVORS: ReadonlySet<string> = new Set([...OVERLAP_KEEP_IDS, ...MONEY_CATEGORIES.map((c) => c.id)]);
+
+/**
+ * 同名的几个里谁留下：内置类型（置顶、收藏、紧急、重要）永远留下（锁定，不能被并掉）；再是固定 id 的（PREFERRED_SURVIVORS，2026-12-07）；
+ * 再按 builtin 列（原来内置的优先）、sort 小的、id 小的。只看行本身，各设备一致。
  */
 export function survivorOrder(a: Category, b: Category): number {
   if (isBuiltinCategory(a) !== isBuiltinCategory(b)) return isBuiltinCategory(a) ? -1 : 1;
+  if (PREFERRED_SURVIVORS.has(a.id) !== PREFERRED_SURVIVORS.has(b.id)) return PREFERRED_SURVIVORS.has(a.id) ? -1 : 1;
   if (a.builtin !== b.builtin) return a.builtin ? -1 : 1;
   if (a.sort !== b.sort) return a.sort - b.sort;
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;

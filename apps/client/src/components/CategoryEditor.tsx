@@ -4,7 +4,8 @@
  *
  * - 顶上搜索框：打开就聚焦；名字、英文名、拼音首字母都能搜；↑↓ 选、回车打开；没有同名的时最后一行「新建“xxx”」。
  * - 不搜时按分组排（身体、生活、学习和工作、爱好、人、自己建的分组、其他；原叫「大类」，Rei 2026-11-12 改名），组能折叠；「不显示」的沉到最底下一组，变灰。
- * - 每行只有彩色图标块、名字、用了几次，没有按钮。顺序不用手排（Rei 2026-10-28 定：用「常用 + 最近用过」代替手动排序）。
+ * - 每行只有彩色图标块、名字、注释（小号灰字，一行放不下省略，Rei 2026-12-07）、用了几次，没有按钮。顺序不用手排（Rei 2026-10-28 定：用「常用 + 最近用过」代替手动排序）。
+ * - 搜索也按注释里的场景搜（排在名字对上的后面，CategoryPicker categorySearchRank）。
  * - 手机上左滑一行出「常用」「不显示」。
  * - 显示为图标（Rei 2026-11-11 08:33，view='icons'）：每组排成图标格子，名字在图标下面、最多两行；点、回车、↑↓、读屏名和列表一样；
  *   格子里不左滑（改档去详情页）。搜索结果也排成格子。
@@ -16,10 +17,10 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import { Button as RacButton, Input, SearchField } from 'react-aria-components';
 import { ChevronDown, Plus, Search } from 'lucide-react';
-import { BUILTIN_CATEGORY_GROUP, categoryGroupOf, categoryIcon, categoryMatchRank, categoryMatches, isBuiltinCategory, normCategoryName, type Category, type CategoryGroupId, type CategoryState, type Store } from '@mindough/core';
+import { BUILTIN_CATEGORY_GROUP, categoryGroupOf, categoryIcon, categoryNoteText, isBuiltinCategory, normCategoryName, type Category, type CategoryGroupId, type CategoryState, type Store } from '@mindough/core';
 import { IconTile, iconTileGlyphSize } from './IconTile';
 import { listTileSize, pinnedTileSize } from '../lib/pinned-tile';
-import { categoryNames } from './CategoryPicker';
+import { categoryNames, categorySearchRank } from './CategoryPicker';
 import { useStore } from '../store/StoreProvider';
 import { useUi } from '../lib/ui';
 import { dataLabel, tr, trc } from '../lib/i18n';
@@ -139,11 +140,11 @@ export function CategoryList({ selectedId, onOpen, onActive, mobile, searchRef, 
     if (!term) return null;
     const order = new Map(store.pickerCategories().map((c, i) => [c.id, i]));
     return all
-      .filter((c) => categoryMatches(categoryNames(c), term))
+      .filter((c) => categorySearchRank(c, term) >= 0)
       .sort(
         (a, b) =>
           Number(isBuiltinCategory(a)) - Number(isBuiltinCategory(b)) ||
-          categoryMatchRank(categoryNames(a), term) - categoryMatchRank(categoryNames(b), term) ||
+          categorySearchRank(a, term) - categorySearchRank(b, term) ||
           (order.get(a.id) ?? 999) - (order.get(b.id) ?? 999),
       );
   }, [all, term, store]);
@@ -348,6 +349,8 @@ const SWIPE_W = 168;
 function CategoryCell({ c, tile, count, hidden, selected, active, onPress }: { c: Category; tile: number; count: number; hidden: boolean; selected: boolean; active: boolean; onPress: () => void }) {
   const name = dataLabel(c.name);
   const label = count ? tr('{name}，用了 {n} 次', { name, n: count }) : name;
+  // 格子太窄不放注释，悬停的提示里带上
+  const note = categoryNoteText(c);
   return (
     <div
       id={`cat-row-${c.id}`}
@@ -355,7 +358,7 @@ function CategoryCell({ c, tile, count, hidden, selected, active, onPress }: { c
       role="option"
       aria-selected={selected || active}
       aria-label={label}
-      title={name}
+      title={note ? `${name}\n${note}` : name}
       tabIndex={-1}
       className={`cat-cell${hidden ? ' is-hidden' : ''}${selected ? ' is-selected' : ''}${active ? ' is-active' : ''}`}
       onClick={onPress}
@@ -443,6 +446,7 @@ function CategoryRow({
         role="option"
         aria-selected={selected || active}
         aria-label={label}
+        aria-description={categoryNoteText(c) || undefined}
         tabIndex={-1}
         className={`cat-item${state === 'hidden' ? ' is-hidden' : ''}${selected ? ' is-selected' : ''}${active ? ' is-active' : ''}`}
         style={offset ? ({ transform: `translateX(${offset}px)` } as CSSProperties) : undefined}
@@ -461,6 +465,8 @@ function CategoryRow({
       >
         <CategoryTile c={c} size={tile} />
         <span className="cat-item-name">{name}</span>
+        {/* 注释总占着名字后面那段（没有时空着），「常用」和次数照旧靠右 */}
+        <span className="cat-item-note" title={categoryNoteText(c) || undefined}>{categoryNoteText(c)}</span>
         {state === 'frequent' && <span className="cat-item-tag">{trc('类型档', '常用')}</span>}
         {count > 0 && <span className="cat-count">{count}</span>}
       </div>

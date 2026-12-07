@@ -1,6 +1,6 @@
 /**
  * 金钱与成本页（Rei 2026-12-06，docs/MONEY.md）：task.money_cents（人民币分，正收入负支出）、输入解析、显示、
- * 归哪天、日 / 周 / 月 / 年时段、按收支类别汇总；收支类别种子（每台设备补一次、同名不补、墓碑不复活）；
+ * 归哪天、日 / 周 / 月 / 年时段、按第一个类型汇总（2026-12-07 起不看分组）；收支类别种子（每台设备补一次、同名的并进固定 id、墓碑不复活）；
  * 迁移 v26、老客户端推上来的行不冲掉金额、两台设备同步、导出导入。
  */
 import { describe, expect, it } from 'vitest';
@@ -28,8 +28,8 @@ import {
   MONEY_MAX_CENTS,
   type LedgerEntry,
 } from '../src/money-ledger';
-import { MONEY_CATEGORIES, MONEY_CATEGORY_IDS } from '../src/seed/money-categories';
-import { PIN_CATEGORY_ID } from '../src/seed/builtin-checkin-categories';
+import { MONEY_CATEGORIES, MONEY_CATEGORY_IDS, MONEY_KEPT_CATEGORIES } from '../src/seed/money-categories';
+import { FORMER_BUILTIN_CATEGORY_IDS, PIN_CATEGORY_ID } from '../src/seed/builtin-checkin-categories';
 import { seedDemo } from '../src/seed/demo';
 import { local, mkTask } from './helpers';
 import { NodeSqliteDriver } from './sql-drivers';
@@ -193,16 +193,15 @@ describe('汇总', () => {
     expect(l.incomeGroups.map((g) => [g.categoryId, g.cents])).toEqual([['salary', 100000], ['food', 2000]]);
   });
 
-  it('挂了几个类型：先挑收支类别，没有就第一个，都没有是未分类', () => {
-    const money = new Set(['food']);
-    expect(ledgerCategoryOf(['watch', 'food'], (c) => money.has(c))).toBe('food');
-    expect(ledgerCategoryOf(['watch', 'game'], (c) => money.has(c))).toBe('watch');
-    expect(ledgerCategoryOf([], (c) => money.has(c))).toBeNull();
+  it('挂了几个类型：算第一个，不管它在哪个分组；没有类型是未分类', () => {
+    expect(ledgerCategoryOf(['watch', 'food'])).toBe('watch');
+    expect(ledgerCategoryOf(['food'])).toBe('food');
+    expect(ledgerCategoryOf([])).toBeNull();
   });
 });
 
 describe('Store', () => {
-  it('记金额、清掉；重复、倒数日记不上；成本按第一个收支类别，置顶不算', async () => {
+  it('记金额、清掉；重复、倒数日记不上；成本按第一个类型，置顶不算', async () => {
     const s = await open();
     await s.seedMoneyCategoriesOnce('local');
     const t = s.createTask({ body_md: '午饭', scheduled_date: '2026-12-06' });
@@ -223,7 +222,7 @@ describe('Store', () => {
     expect(s.ledger(periodOf('day', '2026-12-06')).count).toBe(0);
   });
 
-  it('换进「支出」组的自建类型也算收支类别', async () => {
+  it('按第一个类型算，不看分组：换进「支出」组的第二个类型也不抢第一个（Rei 2026-12-07）', async () => {
     const s = await open();
     const c = s.createCategory('猫粮', 'cat', '#888888');
     const other = s.createCategory('宠物', 'paw-print', '#888888');
@@ -232,7 +231,14 @@ describe('Store', () => {
     expect(s.ledgerCategoryOf(s.get('task', t.id)!)).toBe(other.id);
     s.setCategoryGroup(c.id, 'expense');
     expect(s.isMoneyCategory(c.id)).toBe(true);
+    expect(s.ledgerCategoryOf(s.get('task', t.id)!)).toBe(other.id);
+    // 换了顺序就归新的第一个；只挂置顶 / 收藏这些标记的算未分类
+    s.setTaskCategories(t.id, [c.id, other.id]);
     expect(s.ledgerCategoryOf(s.get('task', t.id)!)).toBe(c.id);
+    s.setTaskCategories(t.id, [PIN_CATEGORY_ID]);
+    expect(s.ledgerCategoryOf(s.get('task', t.id)!)).toBeNull();
+    const l = s.ledger(periodOf('day', '2026-12-06'));
+    expect(l.expenseGroups.map((g) => g.categoryId)).toEqual([null]);
   });
 });
 
@@ -241,10 +247,17 @@ describe('收支类别种子', () => {
     const adapter = new MemoryAdapter();
     const s = await open(adapter);
     expect(s.get('category', MONEY_CATEGORY_IDS.food)).toBeUndefined();
-    expect(await s.seedMoneyCategoriesOnce('local')).toBe(MONEY_CATEGORIES.length);
-    expect(s.categoryGroup(MONEY_CATEGORY_IDS.food)).toBe('expense');
+    // 新建 8 个，外加收支要用、本机还没有的原内置类型（饮食、玩乐、健康、学习、理财）
+    expect(await s.seedMoneyCategoriesOnce('local')).toBe(MONEY_CATEGORIES.length + MONEY_KEPT_CATEGORIES.length);
+    expect(MONEY_CATEGORIES).toHaveLength(8);
+    expect(s.categoryGroup(MONEY_CATEGORY_IDS.transport)).toBe('expense');
+    expect(s.categoryGroup(MONEY_CATEGORY_IDS.shopping)).toBe('expense');
     expect(s.categoryGroup(MONEY_CATEGORY_IDS.salary)).toBe('income');
-    expect(s.get('category', MONEY_CATEGORY_IDS.food)).toMatchObject({ name: '餐饮', builtin: false, hidden: false });
+    // 餐饮不再新建，food 指向原来就有的「饮食」，分组照旧在「身体」
+    expect(MONEY_CATEGORY_IDS.food).toBe(FORMER_BUILTIN_CATEGORY_IDS.diet);
+    expect(s.categoryGroup(MONEY_CATEGORY_IDS.food)).toBe('body');
+    expect(s.get('category', MONEY_CATEGORY_IDS.food)).toMatchObject({ name: '饮食', hidden: false });
+    for (const name of ['餐饮', '娱乐', '医疗', '教育', '理财收益', '采购', '读书', '观影']) expect(s.categories(true).some((c) => c.name === name)).toBe(false);
     // 不锁定：能改名、能设成不显示；设了不显示的不会被重新补成显示
     expect(s.isCategoryLocked(MONEY_CATEGORY_IDS.food)).toBe(false);
     s.updateCategory(MONEY_CATEGORY_IDS.food, { name: '吃饭' });
@@ -255,18 +268,23 @@ describe('收支类别种子', () => {
     expect(await again.seedMoneyCategoriesOnce('local')).toBe(0);
     expect(again.get('category', MONEY_CATEGORY_IDS.food)?.name).toBe('吃饭');
     expect(again.get('category', MONEY_CATEGORY_IDS.bonus)?.hidden).toBe(true);
-    expect(again.categories(true).filter((c) => c.name === '餐饮')).toHaveLength(0);
+    expect(again.categories(true).filter((c) => c.name === '饮食')).toHaveLength(0);
   });
 
-  it('老库打开就补；已有同名类型的不补那一个', async () => {
+  it('老库打开就补；已有同名类型的照样补，自己建的那个并进固定 id 这行，任务跟着搬（2026-12-07）', async () => {
     const adapter = new MemoryAdapter();
     const s = await open(adapter);
-    s.createCategory('交通', 'car', '#123456');
+    const own = s.createCategory('交通', 'car', '#123456');
+    const t = s.createTask({ body_md: '打车', money_cents: -2300 });
+    s.setTaskCategories(t.id, [own.id]);
     await s.flush();
     const s2 = await open(adapter);
-    expect(s2.get('category', MONEY_CATEGORY_IDS.food)?.name).toBe('餐饮');
-    expect(s2.get('category', MONEY_CATEGORY_IDS.transport)).toBeUndefined();
-    expect(s2.categories().filter((c) => c.name === '交通')).toHaveLength(1);
+    expect(s2.get('category', MONEY_CATEGORY_IDS.food)?.name).toBe('饮食');
+    expect(s2.get('category', MONEY_CATEGORY_IDS.transport)?.name).toBe('交通');
+    expect(s2.categories().filter((c) => c.name === '交通').map((c) => c.id)).toEqual([MONEY_CATEGORY_IDS.transport]);
+    expect(s2.get('category', own.id)).toBeUndefined();
+    expect(s2.category(own.id)?.id).toBe(MONEY_CATEGORY_IDS.transport);
+    expect(s2.categoryIdsOfTask(s2.get('task', t.id)!)).toEqual([MONEY_CATEGORY_IDS.transport]);
   });
 
   it('两台设备：A 补了又改名，新设备 B 第一次同步后看到改过的名字，不重复建', async () => {
@@ -278,14 +296,14 @@ describe('收支类别种子', () => {
     };
     const A = await dev('devA');
     await A.sync();
-    expect(A.store.get('category', MONEY_CATEGORY_IDS.food)?.name).toBe('餐饮');
+    expect(A.store.get('category', MONEY_CATEGORY_IDS.food)?.name).toBe('饮食');
     A.store.updateCategory(MONEY_CATEGORY_IDS.food, { name: '吃饭' });
     const t = A.store.createTask({ body_md: '午饭', money_cents: -2800 });
     await A.sync();
     const B = await dev('devB');
     await B.sync();
     expect(B.store.get('category', MONEY_CATEGORY_IDS.food)?.name).toBe('吃饭');
-    expect(B.store.categories().filter((c) => c.name === '餐饮')).toHaveLength(0);
+    expect(B.store.categories().filter((c) => c.name === '饮食')).toHaveLength(0);
     expect(B.store.get('task', t.id)!.money_cents).toBe(-2800);
   });
 

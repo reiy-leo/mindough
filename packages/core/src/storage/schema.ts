@@ -51,7 +51,7 @@ export const COLUMNS: { [K in TableName]: Columns<TableMap[K]> } = {
   },
   dependency: { pred_id: 'text', succ_id: 'text', type: 'text', lag: 'int' },
   group: { name: 'text', icon: 'text', start_at: 'text?', end_at: 'text?', category_id: 'text?', default_type_id: 'text?', my_day_auto: 'bool', color: 'text?', archived_at: 'text?', default_date_today: 'bool' },
-  category: { name: 'text', color: 'text', icon: 'text', builtin: 'bool', hidden: 'bool', sort: 'real', merged_into: 'text?' },
+  category: { name: 'text', color: 'text', icon: 'text', builtin: 'bool', hidden: 'bool', sort: 'real', merged_into: 'text?', note: 'text' },
   task_type: {
     name: 'text',
     icon: 'text',
@@ -445,6 +445,14 @@ CREATE INDEX IF NOT EXISTS "library_link_to" ON "library_link" ("to_item");
     name: '任务的金钱（task.money_cents）',
     sql: `
 ALTER TABLE "task" ADD COLUMN "money_cents" INTEGER;
+`,
+  },
+  {
+    // Rei 2026-12-07：类型的注释（category.note，这个类型包括的常用场景，顿号连起来）。老行是空（没写，自带类型显示默认注释）。docs/CATEGORY-EDITOR.md
+    version: 27,
+    name: '类型的注释（category.note）',
+    sql: `
+ALTER TABLE "category" ADD COLUMN "note" TEXT NOT NULL DEFAULT '';
 `,
   },
 ];

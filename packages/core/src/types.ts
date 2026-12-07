@@ -292,6 +292,11 @@ export interface Category extends BaseRow {
   sort: number;
   /** 同名合并时被并掉的那行记下留下的 id（同时打墓碑）；没并过 = null。 */
   merged_into: string | null;
+  /**
+   * 注释（v27，Rei 2026-12-07）：这个类型包括的常用场景，存成「早餐、午饭、晚饭」这样用顿号连起来的一串（category-notes.ts）。
+   * 空 = 没写：自带类型显示默认注释（按界面语言），自己建的什么都不显示。老客户端推上来的行没有这一列，沿用本机的值。
+   */
+  note: string;
 }
 
 /** 版式（也决定资料库里图的形状）：poster 竖版海报 2:3、icon_name 方形、banner 横幅 16:9、round 圆形（M4 加）、text 纯文字（普通）。 */

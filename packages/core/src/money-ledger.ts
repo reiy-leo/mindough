@@ -6,7 +6,7 @@
  *   每个数自带符号：不带符号是负（支出），带 + 是正（收入），带 - 是负。算出来正的是收入，负的是支出，0 不让存。
  * - 归到哪一天：设了日期就是日期（开始那天）；没设日期，做完了算做完那天；都没有算建的那天（后两种按「一天从几点开始」和任务时区）。
  * - 算不算：删掉的、关闭的（取消了）不算；待办、进行中、完成的都算。
- * - 成本页分组：按任务的第一个收支类别（分组是「支出」「收入」的类型）；没有就按第一个主类型（不算置顶、收藏这些标记）；都没有归「未分类」。
+ * - 成本页分组：按任务的第一个类型（不算置顶、收藏这些标记；Rei 2026-12-07 起不看分组，任何类型都行）；没有类型归「未分类」。
  *   一件任务只算一次，不会因为挂了几个类型重复计数。
  * - 时段：日 / 周 / 月 / 年。周从哪天开始跟着界面语言（weekStartsOn，中文周一）。
  */
@@ -279,9 +279,9 @@ export function buildLedger<T>(entries: readonly LedgerEntry<T>[], period: Perio
 }
 
 /**
- * 挑这件任务归哪个类型：第一个收支类别（isMoneyCategory 认的），没有就第一个，都没有 null。
+ * 挑这件任务归哪个类型：第一个，没有 null（Rei 2026-12-07「按任务的第一个类型统计，不再只认支出、收入分组里的」）。
  * ids 是任务上的主类型（已经去掉置顶、收藏这些标记），按挂的先后。
  */
-export function ledgerCategoryOf(ids: readonly string[], isMoneyCategory: (id: string) => boolean): string | null {
-  return ids.find(isMoneyCategory) ?? ids[0] ?? null;
+export function ledgerCategoryOf(ids: readonly string[]): string | null {
+  return ids[0] ?? null;
 }
