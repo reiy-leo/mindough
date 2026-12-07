@@ -10,8 +10,10 @@
  *   把图片拖到输入框上（包括正文）也一样进「待发」（Rei 2026-11-01，和任务详情拖附件一致）。
  * - 右边：发送（⌘/Ctrl + Enter 也发）。只放了图片也能发。发了就不能改（Store 拦着），所以发送前不用确认。
  * - 没发的正文和心情存成这台设备上的草稿（Rei 2026-11-14，lib/list-draft）：切页回来、刷新、重启都还在，发了就删；待发的图片不存。
+ * - 任务评论（docs/JOURNAL.md「任务评论」）也用它：comment 传任务 id，占位「写评论…」，草稿每件任务各存各的；
+ *   焦点离开、里面又是空的（没字、没心情、没待发图片）时调 onLeaveEmpty，详情拿它收起评论区。
  */
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type CSSProperties } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type CSSProperties, type FocusEvent } from 'react';
 import { Button as RacButton } from 'react-aria-components';
 import { ImagePlus, Send, Smile, X } from 'lucide-react';
 import { canSendPost, moodLabel, type MoodId } from '@mindough/core';
@@ -40,9 +42,18 @@ interface Pending {
 
 let seq = 0;
 
-export const JournalComposer = forwardRef<ComposerHandle, { onSend: (body: string, mood: MoodId | null, images: File[]) => void; autoFocus?: boolean }>(function JournalComposer({ onSend, autoFocus }, ref) {
+interface ComposerProps {
+  onSend: (body: string, mood: MoodId | null, images: File[]) => void;
+  autoFocus?: boolean;
+  /** 发的是这件任务的评论：草稿按任务分开存，文案换成评论的 */
+  comment?: string;
+  /** 焦点离开、里面又是空的 */
+  onLeaveEmpty?: () => void;
+}
+
+export const JournalComposer = forwardRef<ComposerHandle, ComposerProps>(function JournalComposer({ onSend, autoFocus, comment, onLeaveEmpty }, ref) {
   const ui = useUi();
-  const [draft, saveDraft, clearDraft] = useListDraft(draftKey('journal'));
+  const [draft, saveDraft, clearDraft] = useListDraft(comment ? draftKey('comment', comment) : draftKey('journal'));
   const body = draft.text;
   const mood = (draft.mood ?? null) as MoodId | null;
   const draftRef = useRef(draft);
@@ -94,16 +105,28 @@ export const JournalComposer = forwardRef<ComposerHandle, { onSend: (body: strin
   sendRef.current = send;
 
   const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘↩' : 'Ctrl+Enter';
+  // 焦点离开输入框（心情浮层在 body 下面，焦点进了它不算离开）：等一拍看焦点落在哪
+  const leaveRef = useRef(onLeaveEmpty);
+  leaveRef.current = onLeaveEmpty;
+  const onBlurBox = (e: FocusEvent<HTMLDivElement>) => {
+    if (!leaveRef.current || (e.relatedTarget instanceof Node && box.current?.contains(e.relatedTarget))) return;
+    window.setTimeout(() => {
+      const a = document.activeElement;
+      if (a && (box.current?.contains(a) || a.closest('.jmood-pop'))) return;
+      const d = draftRef.current;
+      if (!d.text.trim() && !d.mood && !pendingRef.current.length) leaveRef.current?.();
+    }, 0);
+  };
   return (
-    <div ref={box} className={`jcomposer${mood ? ' has-mood' : ''}`} style={mood ? ({ '--jm': `var(--mood-${mood})` } as CSSProperties) : undefined}>
+    <div ref={box} data-own-drop onBlur={onBlurBox} className={`jcomposer${comment ? ' is-comment' : ''}${mood ? ' has-mood' : ''}`} style={mood ? ({ '--jm': `var(--mood-${mood})` } as CSSProperties) : undefined}>
       <DropOverlay active={dropping} compact title={tr('添加图片')} />
       <LazyMdEditor
         className="jcomposer-input"
         // 打 @ 提到任务和倒数日（Rei 2026-11-10）
-        mention={{ scope: 'journal' }}
+        mention={comment ? { scope: 'task', selfId: comment } : { scope: 'journal' }}
         formatBar
-        label={tr('写一条日记')}
-        placeholder={tr('在想什么？记下来…')}
+        label={comment ? tr('写评论') : tr('写一条日记')}
+        placeholder={comment ? tr('写评论…') : tr('在想什么？记下来…')}
         value={body}
         onChange={setBody}
         autoFocus={autoFocus}

@@ -546,6 +546,8 @@ export class Store {
         const p = row as JournalPost;
         if (p.mood === undefined) p.mood = null;
         if (typeof p.body_md !== 'string') p.body_md = '';
+        // 任务评论（v28）：老客户端推上来的行没有这一列（它只会删、撤销删），沿用本机的值，评论别变回日记
+        if (p.task_id === undefined) p.task_id = (cur as JournalPost | undefined)?.task_id ?? null;
       }
       if (c.table === 'task') {
         const t = row as Task;
@@ -1949,6 +1951,12 @@ export class Store {
     for (const x of this.list('task_item')) if (x.task_id === id) rows.push({ table: 'task_item', row: { ...x, deleted: true } });
     for (const l of this.list('task_link')) if (l.a_task_id === id || l.b_task_id === id) rows.push({ table: 'task_link', row: { ...l, deleted: true } });
     for (const a of this.list('attachment')) if (a.owner_type === 'task' && a.owner_id === id) rows.push({ table: 'attachment', row: { ...a, deleted: true } });
+    // 任务评论（docs/JOURNAL.md「任务评论」）：评论和评论上的图片一起删
+    for (const p of this.list('journal_post')) {
+      if (p.task_id !== id) continue;
+      rows.push({ table: 'journal_post', row: { ...p, deleted: true } });
+      for (const a of this.attachmentsOf('journal', p.id)) rows.push({ table: 'attachment', row: { ...a, deleted: true } });
+    }
     return rows;
   }
 
@@ -3272,9 +3280,24 @@ export class Store {
 
   // ───────────── 日记 Feed 流（Rei 2026-10-28） ─────────────
 
-  /** 全部条目（没删的），新的在前。 */
+  /** 全部日记条目（没删的、不是任务评论的），新的在前。 */
   journalPosts(): JournalPost[] {
-    return sortPosts(this.list('journal_post'));
+    return sortPosts(this.diaryPosts());
+  }
+
+  /** 日记页、日记搜索、导出用的条目：去掉任务评论（task_id 有值的），不排序。 */
+  diaryPosts(): JournalPost[] {
+    return this.list('journal_post').filter((p) => !p.task_id);
+  }
+
+  /** 这件任务的评论（没删的），新的在前（docs/JOURNAL.md「任务评论」）。 */
+  taskComments(taskId: string): JournalPost[] {
+    return sortPosts(this.list('journal_post').filter((p) => p.task_id === taskId));
+  }
+
+  /** 全部任务评论（没删的），搜索用。 */
+  allTaskComments(): JournalPost[] {
+    return this.list('journal_post').filter((p) => !!p.task_id);
   }
 
   /**
@@ -3282,12 +3305,15 @@ export class Store {
    * images 是跟着这条要挂的图片张数（附件在发出去以后再挂到 post.id 上）。
    * 发了就不能改正文和心情（write 里拦着），只能 deleteJournalPost。
    */
-  addJournalPost(input: { body_md: string; mood?: MoodId | string | null; images?: number }): JournalPost | undefined {
+  addJournalPost(input: { body_md: string; mood?: MoodId | string | null; images?: number; /** 挂到这件任务上，发的是评论 */ task_id?: string | null }): JournalPost | undefined {
     const body = input.body_md.replace(/\s+$/, '');
     const mood = input.mood || null;
     if (!canSendPost(body, mood, input.images ?? 0)) return undefined;
     const now = this.now();
-    const row: JournalPost = { id: uuidv7(now.getTime()), updated_at: '', deleted: false, day: this.journalToday(now), body_md: body, mood, created_at: now.toISOString() };
+    const taskId = input.task_id ?? null;
+    // 评论只能挂在还在的任务上
+    if (taskId && !this.get('task', taskId)) return undefined;
+    const row: JournalPost = { id: uuidv7(now.getTime()), updated_at: '', deleted: false, day: this.journalToday(now), body_md: body, mood, created_at: now.toISOString(), task_id: taskId };
     this.write([{ table: 'journal_post', row }]);
     return this.tables.journal_post.get(row.id);
   }
@@ -3332,7 +3358,7 @@ export class Store {
     // 旧 data: 图片搬到 R2（replaceDataImage）：正文只是把那段地址换掉，别的一个字没动，放行
     const rw = this.imageRewrite;
     if (rw && next.body_md === replaceDataUrl(cur.body_md, rw.from, rw.to) && (cur.mood ?? null) === (next.mood ?? null) && cur.day === next.day && cur.created_at === next.created_at) return;
-    if (cur.body_md !== next.body_md || (cur.mood ?? null) !== (next.mood ?? null) || cur.day !== next.day || cur.created_at !== next.created_at) throw new JournalPostLockedError();
+    if (cur.body_md !== next.body_md || (cur.mood ?? null) !== (next.mood ?? null) || cur.day !== next.day || cur.created_at !== next.created_at || (cur.task_id ?? null) !== (next.task_id ?? null)) throw new JournalPostLockedError();
   }
 
   /** 这批改动碰到的旧日记：旧表的行本身，或挂在旧日记上的附件。 */

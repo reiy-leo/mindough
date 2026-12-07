@@ -76,7 +76,7 @@ export const COLUMNS: { [K in TableName]: Columns<TableMap[K]> } = {
   task_link: { a_task_id: 'text', b_task_id: 'text', note: 'text', created_at: 'text' },
   pref: { key: 'text', value: 'json' },
   journal_entry: { date: 'text', body_md: 'text', mood: 'text?', base_at: 'text?', created_at: 'text' },
-  journal_post: { day: 'text', body_md: 'text', mood: 'text?', created_at: 'text' },
+  journal_post: { day: 'text', body_md: 'text', mood: 'text?', created_at: 'text', task_id: 'text?' },
   attachment: {
     owner_type: 'text',
     owner_id: 'text',
@@ -453,6 +453,16 @@ ALTER TABLE "task" ADD COLUMN "money_cents" INTEGER;
     name: '类型的注释（category.note）',
     sql: `
 ALTER TABLE "category" ADD COLUMN "note" TEXT NOT NULL DEFAULT '';
+`,
+  },
+  {
+    // 任务评论（docs/JOURNAL.md「任务评论」）：journal_post.task_id 挂到一件任务上，空 = 普通日记（老行都是空）。
+    // 老客户端不认这一列：它推上来的行没有 task_id 时，Store.applyRemote 沿用本机的值，评论不会变回日记。
+    version: 28,
+    name: '任务评论（journal_post.task_id）',
+    sql: `
+ALTER TABLE "journal_post" ADD COLUMN "task_id" TEXT;
+CREATE INDEX IF NOT EXISTS "journal_post_task" ON "journal_post" ("task_id");
 `,
   },
 ];

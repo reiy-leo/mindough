@@ -2006,6 +2006,13 @@ export const MESSAGES: Record<string, MessageValue> = {
   "注释": "Catatan",
   "常用场景，比如：早餐、午饭、外卖": "Kegunaan umum, mis. sarapan, makan siang, pesan antar",
   "用顿号或逗号隔开。选类型时显示在名字后面，也能按它搜到。": "Pisahkan dengan koma. Ditampilkan setelah nama saat memilih kategori, dan bisa dicari.",
+  "评论": "Komentar",
+  "添加评论": "Tambah komentar",
+  "写评论": "Tulis komentar",
+  "写评论…": "Tulis komentar…",
+  "这条评论的操作": "Tindakan komentar",
+  "删了一条评论": "Komentar dihapus",
+  "删除这条评论？": "Hapus komentar ini?",
 };
 
 export const DATA: Record<string, string> = {

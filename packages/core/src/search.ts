@@ -25,7 +25,7 @@ export interface SearchIndexInput {
   taskPeople: readonly TaskPerson[];
   /** 资料库条目：任务按它补全片名等字段，条目本身也能搜到。 */
   items?: readonly LibraryItem[];
-  /** 日记的条目（搜正文和心情的名字）。 */
+  /** 日记的条目（搜正文和心情的名字）。任务评论（task_id 有值）不算日记：命中算到它的任务上。 */
   journal?: readonly JournalPost[];
   /** 多类型与多资料（Rei 2026-10-28）：任务挂的其余资料、类型的名字也算进去。 */
   taskItems?: readonly TaskItem[];
@@ -91,6 +91,9 @@ export function search(input: SearchIndexInput, query: string, limit = 30): Sear
     const m = t.milestone_id ? milestoneById.get(t.milestone_id) : undefined;
     return m && m.group_id === t.group_id ? m.name : '';
   };
+  // 任务评论（docs/JOURNAL.md「任务评论」）：正文和心情名算进任务，搜到的是任务
+  const commentsOf = new Map<string, JournalPost[]>();
+  for (const p of input.journal ?? []) if (!p.deleted && p.task_id) commentsOf.set(p.task_id, [...(commentsOf.get(p.task_id) ?? []), p]);
   const hits: SearchHit[] = [];
   for (const it of itemById.values()) {
     const type = typeById.get(it.type_id);
@@ -113,7 +116,9 @@ export function search(input: SearchIndexInput, query: string, limit = 30): Sear
         return fieldText(v);
       })
       .join(' ');
-    const extra = [fields, (peopleOfTask.get(t.id) ?? []).join(' '), (refText.get(t.id) ?? []).join(' '), t.group_id ? (groupById.get(t.group_id)?.name ?? '') : '', milestoneText(t0)].join(' ');
+    const comments = commentsOf.get(t.id) ?? [];
+    const commentText = comments.map((c) => `${searchableMarkdown(c.body_md)} ${moodLabel(c.mood)}`).join(' ');
+    const extra = [fields, (peopleOfTask.get(t.id) ?? []).join(' '), (refText.get(t.id) ?? []).join(' '), t.group_id ? (groupById.get(t.group_id)?.name ?? '') : '', milestoneText(t0), commentText].join(' ');
     const title = taskTitle(t);
     const body = searchableMarkdown(t.body_md);
     let s = scoreText(`${title} ${body} ${extra}`, terms);
@@ -124,7 +129,10 @@ export function search(input: SearchIndexInput, query: string, limit = 30): Sear
       const done = isFinished(t.status) ? -2 : 0;
       // 片段只取内容里命中的那段；资料字段（年份、平台…）不拼进片段，免得一长串
       const inBody = norm(body).includes(terms[0]!);
-      hits.push({ kind: 'task', id: t.id, title, snippet: inBody ? snippetAround(t.body_md, terms[0]!) : '', score: s + titleBoost + done, task: t0 });
+      // 正文没中、评论中了：片段取那条评论里命中的那段
+      const inComment = inBody ? undefined : comments.find((c) => norm(searchableMarkdown(c.body_md)).includes(terms[0]!));
+      const snippet = inBody ? snippetAround(t.body_md, terms[0]!) : inComment ? snippetAround(inComment.body_md, terms[0]!) : '';
+      hits.push({ kind: 'task', id: t.id, title, snippet, score: s + titleBoost + done, task: t0 });
     }
   }
   for (const p of personById.values()) {
@@ -136,7 +144,7 @@ export function search(input: SearchIndexInput, query: string, limit = 30): Sear
     if (s > 0) hits.push({ kind: 'group', id: g.id, title: g.name, snippet: trc('属性', '项目'), score: s + 4, group: g });
   }
   for (const p of input.journal ?? []) {
-    if (p.deleted || !(p.body_md.trim() || p.mood)) continue;
+    if (p.deleted || p.task_id || !(p.body_md.trim() || p.mood)) continue;
     const date = formatDate(p.day, { year: true });
     const s = scoreText(`${searchableMarkdown(p.body_md)} ${moodLabel(p.mood)} ${p.day} ${date}`, terms);
     const time = postTime(p.created_at);

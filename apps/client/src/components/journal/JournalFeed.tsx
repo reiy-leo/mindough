@@ -63,15 +63,19 @@ export function JournalFeed({ groups, today, single }: { groups: ReadonlyArray<{
   );
 }
 
-function Post({ post, onDelete }: { post: JournalPost; onDelete: () => void }) {
+/** 一条日记的卡片。任务评论（TaskComments）也用它：comment 时菜单的读屏名换成「这条评论的操作」，时间前面带上日期。 */
+export function Post({ post, onDelete, comment, today }: { post: JournalPost; onDelete: () => void; comment?: boolean; /** 评论用：不是今天的写上日期 */ today?: DateKey }) {
   const store = useStore();
   // 手机长按正文走系统拷贝，删除从「···」进（Rei 2026-11-04）
   const menu = useContextMenuAt({ longPress: false });
   const items: MenuAction[] = [{ id: 'delete', label: tr('删除'), icon: <Trash2 size={16} />, danger: true, onAction: onDelete }];
   const ownerId = store.postAttachmentOwnerId(post);
-  const time = postTime(post.created_at);
+  const clock = postTime(post.created_at);
+  // 评论不按天分组：不是今天的，时间前面写上哪天
+  const time = comment && today && post.day !== today ? `${formatDate(post.day, { year: post.day.slice(0, 4) !== today.slice(0, 4) })} ${clock}` : clock;
+  const menuLabel = comment ? tr('这条评论的操作') : tr('这条日记的操作');
   return (
-    <li className={`jpost${post.mood ? ' has-mood' : ''}`} style={post.mood ? ({ '--jm': `var(--mood-${post.mood})` } as CSSProperties) : undefined} {...menu.props}>
+    <li className={`jpost${comment ? ' is-comment' : ''}${post.mood ? ' has-mood' : ''}`} style={post.mood ? ({ '--jm': `var(--mood-${post.mood})` } as CSSProperties) : undefined} {...menu.props}>
       <div className="jpost-side">
         <time className="jpost-time" dateTime={post.created_at}>
           {time}
@@ -87,8 +91,8 @@ function Post({ post, onDelete }: { post: JournalPost; onDelete: () => void }) {
         {post.body_md.trim() ? <Markdown source={post.body_md} className="jpost-body" /> : null}
         <Attachments owner={{ type: 'journal', id: ownerId, date: post.day }} bare readOnly />
       </div>
-      <OverflowMenu className="jpost-more" label={tr('这条日记的操作')} items={items} />
-      <MenuAt at={menu.at} label={tr('这条日记的操作')} items={items} onClose={menu.close} />
+      <OverflowMenu className="jpost-more" label={menuLabel} items={items} />
+      <MenuAt at={menu.at} label={menuLabel} items={items} onClose={menu.close} />
     </li>
   );
 }

@@ -556,7 +556,7 @@ export function planImport(store: Store, input: readonly ArchiveFile[], opts: Im
       for (const x of posts) {
         const created = iso(x.created) ?? now.toISOString();
         const pid = x.id && isId(x.id) ? x.id.trim() : uuidv7(Date.parse(created) || now.getTime());
-        const row = fresh<Omit<JournalPost, 'updated_at' | 'deleted'>>({ id: pid, day: date, body_md: body(x.body, p.path), mood: x.mood?.trim() || null, created_at: created });
+        const row = fresh<Omit<JournalPost, 'updated_at' | 'deleted'>>({ id: pid, day: date, body_md: body(x.body, p.path), mood: x.mood?.trim() || null, created_at: created, task_id: null });
         add('journal', 'journal_post', p.path, `${date} ${created.slice(11, 16)}`, row);
       }
       continue;

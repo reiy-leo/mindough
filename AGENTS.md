@@ -70,7 +70,7 @@ apps/client/src/
   skin/                 皮肤层：tokens.css（三套令牌 × 明暗）、skins.css（平台形状）、platform.ts（检测）
   styles/app.css        结构样式（只用令牌变量）
   ui/primitives.tsx     React Aria 包装（Button、Sheet、PopoverPanel、OverflowMenu、ConfirmDialog、InlineNumber、AutoTextarea、Tip…）
-  components/task/      新建面板 TaskComposer、任务详情 TaskDetail（属性胶囊行 PropChips，外框 DetailFrame：右列 / 手机整页；「关系」里先做完这些 / 做完后解锁两组是 DepList，能拖到另一组换方向）、三列布局右列 DetailPane、共用选择件 pickers、日期面板 DatePanel（月历是 DateGrid，自己画的 role=grid，公历 / 农历月共用）、挑任务 TaskSearch
+  components/task/      新建面板 TaskComposer、任务详情 TaskDetail（属性胶囊行 PropChips，外框 DetailFrame：右列 / 手机整页；「关系」里先做完这些 / 做完后解锁两组是 DepList，能拖到另一组换方向）、三列布局右列 DetailPane、共用选择件 pickers、日期面板 DatePanel（月历是 DateGrid，自己画的 role=grid，公历 / 农历月共用）、挑任务 TaskSearch、评论区 TaskComments（评论是挂在任务上的日记条目 journal_post.task_id，docs/JOURNAL.md「任务评论」；日记页、导出用 store.diaryPosts / journalPosts，别直接 list('journal_post')）
   components/library/   资料库共用件：占位图 ItemArt、选择框 LibraryPicker、资料编辑 ItemEditor / ItemSheet、资料卡 ItemCard
                         LinkFields（站点编号 / 更多链接 / 链接小标签）、MoneyField（金额 + 可搜索币种）、NoteField（Markdown 备注）
   components/attachments/  附件区 Attachments（bare = 任务详情里没标题没按钮；拖放 useFileDrop + DropOverlay、图片网格、文件列表、重命名）、灯箱 Lightbox、文件类型图标 FileIcon（手写 SVG，颜色令牌 --file-*）；样式 styles/attachments.css

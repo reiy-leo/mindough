@@ -59,7 +59,7 @@ export function JournalPage({ date: wanted }: { date?: string }) {
     requestAnimationFrame(() => composer.current?.focus());
   }, [focusAsk]);
 
-  const all = store.list('journal_post');
+  const all = store.diaryPosts();
   const range = useMemo(() => journalHeatRange(all, today), [all, today]);
   // 按心情筛着：活动图也只画这个心情的条目（哪些天有、有几条）
   const days = useMemo(() => postsByDay(mood ? all.filter((p) => p.mood === mood) : all), [all, mood]);

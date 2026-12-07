@@ -2006,6 +2006,13 @@ export const MESSAGES: Record<string, MessageValue> = {
   "注释": "Nota",
   "常用场景，比如：早餐、午饭、外卖": "Usos habituales, p. ej. desayuno, almuerzo, a domicilio",
   "用顿号或逗号隔开。选类型时显示在名字后面，也能按它搜到。": "Sepáralos con comas. Se muestra tras el nombre al elegir una categoría y también se puede buscar.",
+  "评论": "Comentarios",
+  "添加评论": "Añadir comentario",
+  "写评论": "Escribir un comentario",
+  "写评论…": "Escribe un comentario…",
+  "这条评论的操作": "Acciones del comentario",
+  "删了一条评论": "Comentario eliminado",
+  "删除这条评论？": "¿Eliminar este comentario?",
 };
 
 export const DATA: Record<string, string> = {

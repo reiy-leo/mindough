@@ -547,6 +547,11 @@ export interface JournalPost extends BaseRow {
   mood: string | null;
   /** 发出去的时刻（列表里显示的时间、同一天里的先后都按它）。 */
   created_at: Timestamp;
+  /**
+   * 挂在哪件任务上（任务评论，迁移 v28，docs/JOURNAL.md「任务评论」）。空 = 普通日记；有值 = 这件任务的评论，
+   * 不出现在日记页、日记搜索、日记导出里，只在任务详情的「评论」里看。发出去以后不能改（和正文、心情一样）。
+   */
+  task_id: string | null;
 }
 
 /**

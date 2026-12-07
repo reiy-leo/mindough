@@ -46,7 +46,7 @@ const oldEntry = (date: string, body: string, mood: string | null, ms: number, d
   ...patch,
 });
 
-const post = (id: string, day: string, mood: string | null, created: string, body = 'x', deleted = false): JournalPost => ({ id, updated_at: '', deleted, day, body_md: body, mood, created_at: created });
+const post = (id: string, day: string, mood: string | null, created: string, body = 'x', deleted = false): JournalPost => ({ id, updated_at: '', deleted, day, body_md: body, mood, created_at: created, task_id: null });
 
 describe('Feed 流：id', () => {
   it('旧日记转来的 id 由那篇的 id 算，能反推回去', () => {

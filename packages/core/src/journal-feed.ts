@@ -72,7 +72,7 @@ export function planJournalMigration(entry: JournalEntry, existing: (id: string)
     const id = migratedPostId(entry.id, i)!;
     const cur = existing(id);
     if (!cur) {
-      out.push({ id, updated_at: entry.updated_at, deleted: false, day: entry.date, body_md: p.body, mood: p.mood, created_at: created });
+      out.push({ id, updated_at: entry.updated_at, deleted: false, day: entry.date, body_md: p.body, mood: p.mood, created_at: created, task_id: null });
       return;
     }
     if (cur.deleted || !(entry.updated_at > cur.updated_at)) return;

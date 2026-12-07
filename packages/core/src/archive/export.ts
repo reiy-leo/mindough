@@ -173,7 +173,7 @@ export function exportableAttachments(store: Store): Attachment[] {
   const tasks = new Set(store.tasks().map((t) => t.id));
   const journal = new Set(store.list('journal_entry').map((e) => e.id));
   // 旧日记转来的那条还在（旧表那行可能不在，比如导入进来的）也算
-  for (const p of store.list('journal_post')) {
+  for (const p of store.diaryPosts()) {
     // 新条目的附件挂在条目自己的 id 上（Rei 2026-10-29）
     journal.add(p.id);
     const e = entryIdOfPost(p.id);
@@ -362,7 +362,7 @@ export function exportArchive(store: Store, opts: ExportOptions = {}): ExportRes
   }
 
   // ── 日记：journal/YYYY/MM/YYYY-MM-DD.md，一天一个文件，每条一段（2026-10-28 改成 Feed 流） ──
-  const days: Array<{ day: string; posts: ReturnType<typeof groupPostsByDay>[number]['posts'] }> = groupPostsByDay(store.list('journal_post')).reverse();
+  const days: Array<{ day: string; posts: ReturnType<typeof groupPostsByDay>[number]['posts'] }> = groupPostsByDay(store.diaryPosts()).reverse();
   // 旧日记只挂了附件、没转出条目的那天：也写一个文件（附件要挂在它上面）
   const haveDay = new Set(days.map((d) => d.day));
   for (const e of store.list('journal_entry'))

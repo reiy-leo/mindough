@@ -1,0 +1,145 @@
+/**
+ * 任务评论（docs/JOURNAL.md「任务评论」）：journal_post.task_id（迁移 v28）。
+ * 发评论、新的在前、不进日记、发了不能改、删任务连评论一起删、老客户端推上来的行不把评论变回日记、同步、搜索算到任务上、导出不带。
+ */
+import { describe, expect, it } from 'vitest';
+import { Store } from '../src/store';
+import { MemoryAdapter } from '../src/storage/memory';
+import { SqlAdapter, migrate } from '../src/storage/sql';
+import { MIGRATIONS, SCHEMA_VERSION } from '../src/storage/schema';
+import { SyncEngine } from '../src/sync/engine';
+import { MemoryRemote } from '../src/sync/memory-remote';
+import { exportArchive, fromUtf8 } from '../src/archive';
+import { search } from '../src/search';
+import { BUILTIN_TASK_TYPES } from '../src/seed/builtin-types';
+import { JournalPostLockedError } from '../src/journal';
+import { NodeSqliteDriver } from './sql-drivers';
+import { local } from './helpers';
+
+async function open(adapter: MemoryAdapter | SqlAdapter = new MemoryAdapter(), deviceId = 'dev1', t0 = local(2026, 12, 7, 15).getTime()) {
+  let t = t0;
+  const store = await Store.open(adapter, { deviceId, now: () => new Date(t) });
+  return { store, advance: (ms: number) => (t += ms) };
+}
+
+describe('任务评论', () => {
+  it('发评论：挂在任务上，新的在前；日记里看不到', async () => {
+    const { store, advance } = await open();
+    const task = store.createTask({ body_md: '修自行车' });
+    const diary = store.addJournalPost({ body_md: '今天天气好' })!;
+    const c1 = store.addJournalPost({ body_md: '买了内胎', task_id: task.id })!;
+    advance(60_000);
+    const c2 = store.addJournalPost({ body_md: '换好了', mood: 'happy', task_id: task.id })!;
+    expect(c1.task_id).toBe(task.id);
+    expect(diary.task_id).toBeNull();
+    expect(store.taskComments(task.id).map((p) => p.id)).toEqual([c2.id, c1.id]);
+    expect(store.journalPosts().map((p) => p.id)).toEqual([diary.id]);
+    expect(store.diaryPosts().map((p) => p.id)).toEqual([diary.id]);
+    // 不存在的任务不能评论；空的不发
+    expect(store.addJournalPost({ body_md: 'x', task_id: 'nope' })).toBeUndefined();
+    expect(store.addJournalPost({ body_md: '  ', task_id: task.id })).toBeUndefined();
+  });
+
+  it('发了不能改，也不能挪到别的任务；能删、能撤销', async () => {
+    const { store } = await open();
+    const a = store.createTask({ body_md: 'A' });
+    const b = store.createTask({ body_md: 'B' });
+    const c = store.addJournalPost({ body_md: '评论', task_id: a.id })!;
+    expect(() => store.write([{ table: 'journal_post', row: { ...c, task_id: b.id } as never }])).toThrow(JournalPostLockedError);
+    expect(() => store.write([{ table: 'journal_post', row: { ...c, task_id: null } as never }])).toThrow(JournalPostLockedError);
+    expect(() => store.write([{ table: 'journal_post', row: { ...c, body_md: '改了' } as never }])).toThrow(JournalPostLockedError);
+    store.deleteJournalPost(c.id);
+    expect(store.taskComments(a.id)).toEqual([]);
+    store.restoreJournalPost(c.id);
+    expect(store.taskComments(a.id).map((p) => p.id)).toEqual([c.id]);
+  });
+
+  it('完成、严格模式锁着的任务照样能加评论', async () => {
+    const { store } = await open();
+    const t = store.createTask({ body_md: '写周报' });
+    store.completeTask(t.id);
+    store.strictDone = true;
+    expect(store.isLocked(t.id)).toBe(true);
+    expect(store.addJournalPost({ body_md: '补一句', task_id: t.id })).toBeDefined();
+    expect(store.taskComments(t.id)).toHaveLength(1);
+  });
+
+  it('删任务：评论和评论上的图片一起打墓碑', async () => {
+    const { store } = await open();
+    const t = store.createTask({ body_md: '搬家' });
+    const other = store.createTask({ body_md: '别的' });
+    const c = store.addJournalPost({ body_md: '订了车', task_id: t.id })!;
+    const keep = store.addJournalPost({ body_md: '留着', task_id: other.id })!;
+    const att = store.addAttachment({ owner_type: 'journal', owner_id: c.id, file_name: 'a.png', mime: 'image/png', size: 10 });
+    store.deleteTask(t.id);
+    expect(store.raw('journal_post', c.id)!.deleted).toBe(true);
+    expect(store.raw('attachment', att.id)!.deleted).toBe(true);
+    expect(store.get('journal_post', keep.id)).toBeDefined();
+  });
+
+  it('同步：评论带着 task_id 过去；老客户端推上来的行没有 task_id，沿用本机的', async () => {
+    const remote = new MemoryRemote();
+    const dev = async (id: string) => {
+      const { store } = await open(new MemoryAdapter(), id);
+      const engine = new SyncEngine(store, remote.transport(), { account: 'rei@example.com', now: () => new Date(), timers: { set: () => 0, clear: () => {} } });
+      return { store, sync: () => engine.syncNow() };
+    };
+    const A = await dev('devA');
+    const t = A.store.createTask({ body_md: '看牙' });
+    const c = A.store.addJournalPost({ body_md: '约了周五', task_id: t.id })!;
+    await A.sync();
+    const B = await dev('devB');
+    await B.sync();
+    expect(B.store.taskComments(t.id).map((p) => p.id)).toEqual([c.id]);
+    expect(B.store.journalPosts()).toEqual([]);
+    // 老客户端删了又撤销：推上来的行没有 task_id
+    const { task_id: _t, ...old } = { ...B.store.get('journal_post', c.id)!, updated_at: '9999999999999-0000-old' };
+    B.store.applyRemote([{ table: 'journal_post', row: old as never }]);
+    expect(B.store.get('journal_post', c.id)!.task_id).toBe(t.id);
+    expect(B.store.journalPosts()).toEqual([]);
+  });
+
+  it('迁移 v28：journal_post 多一列 task_id，老行是空', async () => {
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(28);
+    expect(MIGRATIONS.find((m) => m.version === 28)?.sql).toContain('"task_id"');
+    const d = new NodeSqliteDriver();
+    await migrate(d, MIGRATIONS.filter((m) => m.version <= 27));
+    await d.run(`INSERT INTO "journal_post" ("id","updated_at","deleted","day","body_md","mood","created_at") VALUES ('p1','0000000000005-0000-old',0,'2026-12-06','旧日记',NULL,'2026-12-06T02:00:00.000Z')`);
+    const { store: s } = await open(new SqlAdapter(d));
+    expect(s.get('journal_post', 'p1')!.task_id).toBeNull();
+    expect(s.journalPosts().map((p) => p.id)).toEqual(['p1']);
+    const t = s.createTask({ body_md: '任务' });
+    const c = s.addJournalPost({ body_md: '评论', task_id: t.id })!;
+    await s.flush();
+    const { store: again } = await open(new SqlAdapter(d));
+    expect(again.get('journal_post', c.id)!.task_id).toBe(t.id);
+    expect(again.journalPosts().map((p) => p.id)).toEqual(['p1']);
+  });
+
+  it('搜索：评论命中算到任务上，不出日记的结果', async () => {
+    const { store } = await open();
+    const t = store.createTask({ body_md: '修自行车' });
+    store.addJournalPost({ body_md: '内胎在楼下车行买的', task_id: t.id });
+    store.addJournalPost({ body_md: '车行关门了' });
+    const input = { tasks: store.tasks(), types: BUILTIN_TASK_TYPES, people: [], groups: [], taskPeople: [], journal: store.list('journal_post') };
+    const hits = search(input, '内胎');
+    expect(hits.map((h) => h.kind)).toEqual(['task']);
+    expect(hits[0]!.id).toBe(t.id);
+    expect(hits[0]!.snippet).toContain('内胎');
+    const both = search(input, '车行');
+    expect(both.filter((h) => h.kind === 'journal')).toHaveLength(1);
+    expect(both.filter((h) => h.kind === 'task').map((h) => h.id)).toEqual([t.id]);
+  });
+
+  it('导出：日记里不带评论', async () => {
+    const { store } = await open();
+    const t = store.createTask({ body_md: '任务' });
+    store.addJournalPost({ body_md: '日记正文' });
+    store.addJournalPost({ body_md: '评论正文', task_id: t.id });
+    const { files, counts } = exportArchive(store);
+    const journal = files.filter((f) => f.path.startsWith('journal/')).map((f) => fromUtf8(f.data)).join('\n');
+    expect(journal).toContain('日记正文');
+    expect(journal).not.toContain('评论正文');
+    expect(counts.journal).toBe(1);
+  });
+});

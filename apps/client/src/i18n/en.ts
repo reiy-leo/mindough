@@ -1678,4 +1678,11 @@ export const EN: Record<string, EnValue> = {
   "注释": "Note",
   "常用场景，比如：早餐、午饭、外卖": "Common uses, e.g. breakfast, lunch, takeout",
   "用顿号或逗号隔开。选类型时显示在名字后面，也能按它搜到。": "Separate with commas. Shown after the name when you pick a category, and searchable.",
+  "评论": "Comments",
+  "添加评论": "Add comment",
+  "写评论": "Write a comment",
+  "写评论…": "Write a comment…",
+  "这条评论的操作": "Comment actions",
+  "删了一条评论": "Comment deleted",
+  "删除这条评论？": "Delete this comment?",
 };

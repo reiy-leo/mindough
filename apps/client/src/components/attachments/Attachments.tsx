@@ -101,6 +101,7 @@ if (typeof window !== 'undefined') {
  * 现在图片都是附件，不再分给编辑器。
  */
 export const isFileDrag = (e: DragEvent) => !internalDrag && hasFiles(e);
+const isOuterFileDrag = isFileDrag;
 
 /**
  * 在 el 上接住拖进来的文件（捕获阶段，编辑器、浏览器都收不到这次拖放）。
@@ -108,6 +109,12 @@ export const isFileDrag = (e: DragEvent) => !internalDrag && hasFiles(e);
  */
 export function attachFileDrop(el: HTMLElement, onActive: (active: boolean) => void, onFiles: (files: File[]) => void): () => void {
   let depth = 0;
+  // 里面另有自己接拖放的一块（data-own-drop，任务详情里的评论输入框）：拖到那块上的交给它
+  const inner = (e: DragEvent) => {
+    const own = e.target instanceof Element ? e.target.closest('[data-own-drop]') : null;
+    return !!own && own !== el && el.contains(own);
+  };
+  const isFileDrag = (e: DragEvent) => isOuterFileDrag(e) && !inner(e);
   const enter = (e: DragEvent) => {
     if (!isFileDrag(e)) return;
     e.preventDefault();

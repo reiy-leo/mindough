@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type TouchEvent, type ReactNode, type RefObject } from 'react';
 import { Autocomplete, Button as RacButton, Disclosure, DisclosurePanel, Heading, Input, ListBox, ListBoxItem, SearchField, useFilter } from 'react-aria-components';
-import { AlertTriangle, ArrowLeft, ChevronLeft, Gauge, Hash, ListChecks, Tv, Type, CalendarDays, CornerLeftUp, CornerRightDown, Network, Check, ChevronDown, ChevronRight, CircleCheckBig, CircleHelp, CircleSlash, Archive, ArchiveRestore, Link2, ListPlus, Pause, Pin, PinOff, Star, Siren, Flag, Play, Plus, RotateCcw, Square, Sun, SunDim, Trash2, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ChevronLeft, Gauge, Hash, ListChecks, Tv, Type, CalendarDays, CornerLeftUp, CornerRightDown, Network, Check, ChevronDown, ChevronRight, CircleCheckBig, CircleHelp, CircleSlash, Archive, ArchiveRestore, Link2, ListPlus, MessageSquarePlus, Pause, Pin, PinOff, Star, Siren, Flag, Play, Plus, RotateCcw, Square, Sun, SunDim, Trash2, X } from 'lucide-react';
 import { logicalToday, PLAIN_TYPE_ID, countdownPhrase, findEpisode, firstLine, formatEpisode, formatAmount, formatDuration, formatTarget, formatTaskDate, type DateDisplay, isFinished, predecessorsOf, wouldCreateCycle, successorsOf, taskStreak, hasLibrary, isPersonLibrary, libraryCopy, taskFieldsFor, isMovieItem, type FieldDef, type FieldValue, type LibraryEntry, type Store, type Task, type TaskType } from '@mindough/core';
 import { STAR_CATEGORY, STAR_CATEGORY_ID, URGENT_CATEGORY, URGENT_CATEGORY_ID, IMPORTANT_CATEGORY, IMPORTANT_CATEGORY_ID } from '@mindough/core';
 import { CheckInMetError, checkInMode, isHabit, plainTitleMarkdown, shownFields } from '@mindough/core';
@@ -39,6 +39,7 @@ import { MakeupButton } from '../MakeupButton';
 
 import { dataLabel, tr, trc } from '../../lib/i18n';
 import { clipName } from '../../lib/toast-text';
+import { TaskComments } from './TaskComments';
 /**
  * 任务详情怎么摆（Rei 2026-10-23「任务链不要再弹窗了，任务详情如果不弹窗最好了，最好做成三列布局」）：
  * - pane：桌面 / 平板的右列（侧边栏 | 列表 | 详情），外框在 components/task/DetailPane.tsx；
@@ -856,6 +857,8 @@ function Detail({ task, mode }: { task: Task; mode: DetailMode }) {
   const { layout } = useSettings();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [addRel, setAddRel] = useState<RelKind | null>(null);
+  // 顶栏「添加评论」按了几次（换任务就从头算）
+  const [commentAsk, setCommentAsk] = useState<{ id: string; n: number }>({ id: task.id, n: 0 });
   // 关掉详情：手机整页走「返回」（退回进来前那条浏览记录），右列直接取消选中
   const close = mode === 'page' ? ui.closeDetail : () => ui.openEditor(null);
   // 完成 / 关闭这件：手机整页像以前一样收起；右列、看板浮层留着，显示「已完成」和「重新打开」
@@ -1000,6 +1003,12 @@ function Detail({ task, mode }: { task: Task; mode: DetailMode }) {
                 <Sun size={18} />
               </RacButton>
             </Tip>
+            {/* 添加评论（docs/JOURNAL.md「任务评论」）：完成、关闭、严格模式锁着也能加 */}
+            <Tip content={tr('添加评论')}>
+              <RacButton className="icon-btn comment-add" aria-label={tr('添加评论')} onPress={() => setCommentAsk((a) => ({ id: task.id, n: a.id === task.id ? a.n + 1 : 1 }))}>
+                <MessageSquarePlus size={18} />
+              </RacButton>
+            </Tip>
             <RelationMenu onPick={setAddRel} isDisabled={locked} />
             <OverflowMenu items={menu} />
           </>
@@ -1094,6 +1103,8 @@ function Detail({ task, mode }: { task: Task; mode: DetailMode }) {
             {/* 右列和手机整页都是一栏：属性跟在正文后面 */}
             {props}
             <Relations store={store} task={task} />
+            {/* 评论（docs/JOURNAL.md「任务评论」）：关系下面，有评论才显示；顶栏「添加评论」展开 */}
+            <TaskComments store={store} task={task} ask={commentAsk.id === task.id ? commentAsk.n : 0} />
           </div>
         </div>
       </DetailFrame>

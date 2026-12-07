@@ -25,8 +25,8 @@ type Add = (store: Store, owner: { type: 'journal'; id: string; date: string }, 
  * 发送：正文、心情、图片三样都没有就不发（返回 null）。有图片就挂到新条目上。
  * 返回新条目和没加上的（太大的）文件名。
  */
-export async function sendJournalPost(store: Store, input: { body: string; mood: MoodId | null; images: readonly File[] }, add: Add = addAttachments): Promise<{ post: JournalPost; tooBig: string[] } | null> {
-  const post = store.addJournalPost({ body_md: input.body, mood: input.mood, images: input.images.length });
+export async function sendJournalPost(store: Store, input: { body: string; mood: MoodId | null; images: readonly File[]; /** 发的是这件任务的评论 */ taskId?: string }, add: Add = addAttachments): Promise<{ post: JournalPost; tooBig: string[] } | null> {
+  const post = store.addJournalPost({ body_md: input.body, mood: input.mood, images: input.images.length, task_id: input.taskId ?? null });
   if (!post) return null;
   if (!input.images.length) return { post, tooBig: [] };
   const r = await add(store, { type: 'journal', id: post.id, date: post.day }, input.images);
