@@ -248,12 +248,6 @@
 .money-editor {
   min-width: 240px;
 }
-.money-editor .segmented {
-  align-self: stretch;
-}
-.money-editor .segmented-item {
-  flex: 1;
-}
 .money-input {
   position: relative;
   display: flex;

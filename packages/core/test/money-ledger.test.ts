@@ -19,8 +19,6 @@ import {
   ledgerCategoryOf,
   moneyDay,
   moneyInputText,
-  moneyDirectionOfInput,
-  flipMoneyInput,
   normalizeMoneyCents,
   parseMoneyInput,
   periodLabel,
@@ -113,32 +111,6 @@ describe('输入和显示', () => {
     expect(parseMoneyInput('334.76+6.56-')).toBe('invalid');
     expect(parseMoneyInput('35+-5')).toBe('invalid');
     expect(parseMoneyInput('35++5')).toBe('invalid');
-  });
-
-  it('切换支出 / 收入把每一项的符号翻过来；按钮跟着结果走', () => {
-    expect(flipMoneyInput('334.76+6.56')).toBe('+334.76-6.56');
-    expect(flipMoneyInput('+334.76-6.56')).toBe('334.76+6.56');
-    expect(flipMoneyInput('35.67+5.64-7.12')).toBe('+35.67-5.64+7.12');
-    expect(flipMoneyInput('+100-20')).toBe('100+20');
-    expect(flipMoneyInput('-35')).toBe('+35');
-    expect(flipMoneyInput('＋35')).toBe('35');
-    expect(flipMoneyInput('¥+100')).toBe('¥100');
-    expect(flipMoneyInput('35 − 5')).toBe('+35 + 5');
-    expect(flipMoneyInput('')).toBe('+');
-    expect(flipMoneyInput('+')).toBe('');
-    for (const t of ['334.76+6.56', '35.67+5.64-7.12', '+100-20', '-35', '1,000-2,000.5']) {
-      const a = parseMoneyInput(t) as { cents: number };
-      expect((parseMoneyInput(flipMoneyInput(t)) as { cents: number }).cents).toBe(-a.cents);
-    }
-    expect(moneyDirectionOfInput('+3')).toBe('income');
-    expect(moneyDirectionOfInput('＋3')).toBe('income');
-    expect(moneyDirectionOfInput('3+5')).toBe('income');
-    expect(moneyDirectionOfInput('334.76+6.56')).toBe('expense');
-    expect(moneyDirectionOfInput('-3')).toBe('expense');
-    expect(moneyDirectionOfInput('')).toBe('expense');
-    expect(moneyDirectionOfInput('+')).toBe('income');
-    expect(moneyDirectionOfInput('35+')).toBeNull();
-    expect(moneyDirectionOfInput('3+3')).toBeNull();
   });
 
   it('存的样子：非零整数分，截到上限', () => {

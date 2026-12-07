@@ -115,32 +115,6 @@ export function moneyInputText(cents: number | null | undefined): string {
   return cents > 0 ? `+${t}` : t;
 }
 
-/**
- * 把每一项的符号翻过来（点另一个收支按钮时用），算出来的金额正负对调：
- * 第一项不带符号的加 +，带 + 的去掉符号，带 - 的改成 +；后面的 + 换成 -，- 换成 +。
- * 「334.76+6.56」→「+334.76-6.56」，「+100-20」→「100+20」，空的 →「+」，「+」→ 空的。
- */
-export function flipMoneyInput(text: string): string {
-  const m = /^(\s*¥?\s*)([+\-−–—＋－﹣]?)(\s*)/.exec(text)!;
-  const sign = m[2] ?? '';
-  const lead = /[+＋]/.test(sign) ? '' : '+';
-  const rest = text.slice(m[0].length).replace(/[+\-−–—＋－﹣]/g, (c) => (/[+＋]/.test(c) ? '-' : '+'));
-  return `${m[1] ?? ''}${lead}${rest}`;
-}
-
-/**
- * 输入框现在是哪个方向，跟着算出来的结果走：正的是收入，负的是支出。
- * 空的算支出，只写了一个 + 算收入；认不出或算出 0 是 null（界面沿用上一次的方向）。
- */
-export function moneyDirectionOfInput(text: string): MoneyDirection | null {
-  const s = normalizeMoneyText(text).replace(/^¥/, '');
-  if (s === '+') return 'income';
-  if (s === '' || s === '-') return 'expense';
-  const r = parseMoneyInput(text);
-  if (!r || r === 'invalid' || !r.cents) return null;
-  return r.cents > 0 ? 'income' : 'expense';
-}
-
 /** 不带正负号的金额：「¥35」「¥35.50」「¥1,299」。 */
 export function formatCny(cents: number): string {
   return formatMoney({ amount: Math.abs(cents) / 100, currency: 'CNY' });

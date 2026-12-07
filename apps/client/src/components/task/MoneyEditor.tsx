@@ -1,16 +1,14 @@
 /**
- * 填金钱（docs/MONEY.md「填金额」）：上面「支出 / 收入」两个按钮，下面输入金额（只记人民币，左边固定写着 ¥）。
+ * 填金钱（docs/MONEY.md「填金额」）：一个金额输入框（只记人民币，左边固定写着 ¥）。
  * - 每个数自带符号：不带符号是负（支出），带 + 是正（收入），带 - 是负；算出来正的是收入，负的是支出。
  * - 可以写加减算式「334.76+6.56」，下面实时显示「= −¥328.20」。
  *   认不出（写到一半也算）或算出 0：那一行空着，「完成」变灰，回车也不存。输入时不提示错误。
- * - 按钮跟着算出来的结果走；点另一个按钮就把每一项的符号翻过来。
  * - 回车或「完成」存，Esc 不存；输入框清空后存 = 清掉。
  * 任务详情胶囊、新建面板共用；解析和显示在 core money-ledger.ts。
  */
 import { useEffect, useRef, useState } from 'react';
 import { Button as RacButton } from 'react-aria-components';
-import { flipMoneyInput, formatSignedCny, moneyDirectionOfInput, moneyInputText, parseMoneyInput, type MoneyDirection } from '@mindough/core';
-import { Segmented } from '../../ui/primitives';
+import { formatSignedCny, moneyInputText, parseMoneyInput } from '@mindough/core';
 import { tr } from '../../lib/i18n';
 
 export function MoneyEditor({ value, onChange, onDone }: { value: number | null | undefined; onChange: (cents: number | null) => void; onDone?: () => void }) {
@@ -24,10 +22,6 @@ export function MoneyEditor({ value, onChange, onDone }: { value: number | null 
   // 认不出（还没写完）或算出 0：不让存，但不提示
   const bad = parsed === 'invalid' || (!!parsed && parsed.cents === 0);
   const ok = parsed && parsed !== 'invalid' && parsed.cents !== 0 ? parsed : null;
-  // 认不出时按钮停在上一次的方向，免得边打边跳
-  const lastDir = useRef<MoneyDirection>(moneyDirectionOfInput(text) ?? 'expense');
-  const dir = moneyDirectionOfInput(text) ?? lastDir.current;
-  lastDir.current = dir;
   const save = () => {
     if (bad) return;
     onChange(ok ? ok.cents : null);
@@ -41,19 +35,6 @@ export function MoneyEditor({ value, onChange, onDone }: { value: number | null 
       : tr('只记人民币。不加符号是支出，收入前面加 +，也能写加减算式。');
   return (
     <div className="pop-section money-editor">
-      <Segmented<MoneyDirection>
-        label={tr('收支')}
-        value={dir}
-        onChange={(d) => {
-          // 点另一个按钮：每一项的符号翻过来，金额正负对调
-          if (d !== dir) setText((t) => flipMoneyInput(t));
-          input.current?.focus();
-        }}
-        options={[
-          { id: 'expense', label: tr('支出') },
-          { id: 'income', label: tr('收入') },
-        ]}
-      />
       <label className="money-input">
         <span className="money-input-sign" aria-hidden>
           ¥

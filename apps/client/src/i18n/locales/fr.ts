@@ -1976,7 +1976,6 @@ export const MESSAGES: Record<string, MessageValue> = {
   "金钱": "Argent",
   "支出 {amount}": "Dépense {amount}",
   "收入 {amount}": "Revenu {amount}",
-  "收支": "Dépense ou revenu",
   "支出": "Dépenses",
   "收入": "Revenus",
   "类型分组|支出": "Dépenses",

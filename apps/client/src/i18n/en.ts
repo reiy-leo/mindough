@@ -1654,7 +1654,6 @@ export const EN: Record<string, EnValue> = {
   "金钱": "Money",
   "支出 {amount}": "Expense {amount}",
   "收入 {amount}": "Income {amount}",
-  "收支": "Expense or income",
   "支出": "Expenses",
   "收入": "Income",
   "类型分组|支出": "Expenses",
