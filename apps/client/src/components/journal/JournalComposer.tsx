@@ -11,7 +11,7 @@
  * - 右边：发送（⌘/Ctrl + Enter 也发）。只放了图片也能发。发了就不能改（Store 拦着），所以发送前不用确认。
  * - 没发的正文和心情存成这台设备上的草稿（Rei 2026-11-14，lib/list-draft）：切页回来、刷新、重启都还在，发了就删；待发的图片不存。
  * - 任务评论（docs/JOURNAL.md「任务评论」）也用它：comment 传任务 id，占位「写评论…」，草稿每件任务各存各的；
- *   焦点离开、里面又是空的（没字、没心情、没待发图片）时调 onLeaveEmpty，详情拿它收起评论区。
+ *   焦点离开、里面又是空的（没字、没心情、没待发图片）时调 onLeaveEmpty，正文里按 Esc 调 onEscape，详情拿它们收起评论输入框。
  */
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type CSSProperties, type FocusEvent } from 'react';
 import { Button as RacButton } from 'react-aria-components';
@@ -49,9 +49,11 @@ interface ComposerProps {
   comment?: string;
   /** 焦点离开、里面又是空的 */
   onLeaveEmpty?: () => void;
+  /** 正文里按了 Esc（编辑器自己的浮层先关） */
+  onEscape?: () => void;
 }
 
-export const JournalComposer = forwardRef<ComposerHandle, ComposerProps>(function JournalComposer({ onSend, autoFocus, comment, onLeaveEmpty }, ref) {
+export const JournalComposer = forwardRef<ComposerHandle, ComposerProps>(function JournalComposer({ onSend, autoFocus, comment, onLeaveEmpty, onEscape }, ref) {
   const ui = useUi();
   const [draft, saveDraft, clearDraft] = useListDraft(comment ? draftKey('comment', comment) : draftKey('journal'));
   const body = draft.text;
@@ -131,6 +133,7 @@ export const JournalComposer = forwardRef<ComposerHandle, ComposerProps>(functio
         onChange={setBody}
         autoFocus={autoFocus}
         onModEnter={() => sendRef.current()}
+        onEscape={onEscape}
         handleRef={editor}
       />
       {pending.length > 0 && (

@@ -2444,3 +2444,11 @@ html[data-layout='mobile'] .date-panel .date-clear {
   grid-template-columns: 56px minmax(0, 1fr) 28px;
   padding-left: var(--space-2);
 }
+/* 输入框平时藏着（顶栏「添加评论」打开）；没评论又没打开时整块藏着。.task-comments 自己是 flex，得写明 */
+.task-comments[hidden],
+.task-comments-composer[hidden] {
+  display: none;
+}
+.task-comments:focus {
+  outline: none;
+}

@@ -1103,8 +1103,8 @@ function Detail({ task, mode }: { task: Task; mode: DetailMode }) {
             {/* 右列和手机整页都是一栏：属性跟在正文后面 */}
             {props}
             <Relations store={store} task={task} />
-            {/* 评论（docs/JOURNAL.md「任务评论」）：关系下面，有评论才显示；顶栏「添加评论」展开 */}
-            <TaskComments store={store} task={task} ask={commentAsk.id === task.id ? commentAsk.n : 0} />
+            {/* 评论（docs/JOURNAL.md「任务评论」）：关系下面，有评论才显示；输入框平时藏着，顶栏「添加评论」打开 */}
+            <TaskComments key={task.id} store={store} task={task} ask={commentAsk.id === task.id ? commentAsk.n : 0} />
           </div>
         </div>
       </DetailFrame>

@@ -810,7 +810,8 @@ export function behaviorExtension(opts: BehaviorOptions) {
                 if (!event.repeat) opts.onHelpShortcut();
                 return true;
               }
-              if (event.key === 'Escape' && opts.onEscape) {
+              // 输入法选字时的 Esc 是取消选字，不算
+              if (event.key === 'Escape' && opts.onEscape && !event.isComposing && !view.composing) {
                 event.preventDefault();
                 event.stopPropagation();
                 opts.onEscape();
