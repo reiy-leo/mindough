@@ -190,6 +190,7 @@ export class Store {
   private draftCapture: Change[] | null = null;
   private derivedCache: { version: number; value: Map<string, DerivedStatus> } | null = null;
   private relatedCache: { version: number; value: Map<string, string[]> } | null = null;
+  private commentedCache: { version: number; value: Set<string> } | null = null;
   private untitledCache: { version: number; value: Map<string, number> } | null = null;
   private edgeCache: { version: number; accepted: Edge[]; conflicts: ConflictEdge[] } | null = null;
   private localWriteListeners = new Set<(changes: readonly Change[]) => void>();
@@ -3293,6 +3294,16 @@ export class Store {
   /** 这件任务的评论（没删的），新的在前（docs/JOURNAL.md「任务评论」）。 */
   taskComments(taskId: string): JournalPost[] {
     return sortPosts(this.list('journal_post').filter((p) => p.task_id === taskId));
+  }
+
+  /** 这件任务有没有没删的评论。列表每行都要问，按版本缓存一份有评论的任务 id。 */
+  hasTaskComments(taskId: string): boolean {
+    if (this.commentedCache?.version !== this._version) {
+      const ids = new Set<string>();
+      for (const p of this.list('journal_post')) if (p.task_id) ids.add(p.task_id);
+      this.commentedCache = { version: this._version, value: ids };
+    }
+    return this.commentedCache.value.has(taskId);
   }
 
   /** 全部任务评论（没删的），搜索用。 */

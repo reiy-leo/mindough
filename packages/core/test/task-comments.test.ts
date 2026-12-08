@@ -41,6 +41,23 @@ describe('任务评论', () => {
     expect(store.addJournalPost({ body_md: '  ', task_id: task.id })).toBeUndefined();
   });
 
+  it('hasTaskComments：有没删的评论才算有；删了、撤销、删任务跟着变', async () => {
+    const { store } = await open();
+    const a = store.createTask({ body_md: 'A' });
+    const b = store.createTask({ body_md: 'B' });
+    store.addJournalPost({ body_md: '日记' });
+    expect(store.hasTaskComments(a.id)).toBe(false);
+    const c = store.addJournalPost({ body_md: '评论', task_id: a.id })!;
+    expect(store.hasTaskComments(a.id)).toBe(true);
+    expect(store.hasTaskComments(b.id)).toBe(false);
+    store.deleteJournalPost(c.id);
+    expect(store.hasTaskComments(a.id)).toBe(false);
+    store.restoreJournalPost(c.id);
+    expect(store.hasTaskComments(a.id)).toBe(true);
+    store.deleteTask(a.id);
+    expect(store.hasTaskComments(a.id)).toBe(false);
+  });
+
   it('发了不能改，也不能挪到别的任务；能删、能撤销', async () => {
     const { store } = await open();
     const a = store.createTask({ body_md: 'A' });

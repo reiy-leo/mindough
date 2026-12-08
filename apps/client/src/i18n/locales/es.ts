@@ -2009,6 +2009,7 @@ export const MESSAGES: Record<string, MessageValue> = {
   "用顿号或逗号隔开。选类型时显示在名字后面，也能按它搜到。": "Sepáralos con comas. Se muestra tras el nombre al elegir una categoría y también se puede buscar.",
   "评论": "Comentarios",
   "添加评论": "Añadir comentario",
+  "有评论": "Tiene comentarios",
   "写评论": "Escribir un comentario",
   "写评论…": "Escribe un comentario…",
   "这条评论的操作": "Acciones del comentario",

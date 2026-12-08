@@ -1,6 +1,6 @@
 import { useRef, type MouseEvent, type PointerEvent, type ReactNode, type TouchEvent } from 'react';
 import { Button as RacButton, Checkbox } from 'react-aria-components';
-import { Ban, Check, CirclePlay, Globe, GripVertical, Link2, Lock, Milestone as MilestoneIcon, Plug, Repeat, Sun, SunDim, X } from 'lucide-react';
+import { Ban, Check, CirclePlay, Globe, GripVertical, Link2, Lock, MessageSquare, Milestone as MilestoneIcon, Plug, Repeat, Sun, SunDim, X } from 'lucide-react';
 import { HoverTip } from '../ui/HoverTip';
 import { categoryIcon, checkInMode, groupColor, describeRecurrence, isCheckInTask, isHabit, isTaskOverdue, parseRecurrence, timeZoneBadge, type Store, type Task } from '@mindough/core';
 import { useIsEditing, useUiStable } from '../lib/ui';
@@ -257,6 +257,12 @@ export function TaskRow({ store, task, showGroup = true, showDate = false, showM
           {!!task.money_cents && (
             <HoverTip className="meta-money" tip={task.money_cents < 0 ? tr('支出 {amount}', { amount: formatCny(task.money_cents) }) : tr('收入 {amount}', { amount: formatCny(task.money_cents) })}>
               {formatSignedCny(task.money_cents)}
+            </HoverTip>
+          )}
+          {/* 有评论（Rei 2026-12-08）：金额后面、相关任务数前面放一个小图标，不带数字、不上色，悬停「有评论」 */}
+          {store.hasTaskComments(task.id) && (
+            <HoverTip className="meta-comments" tip={tr('有评论')}>
+              <MessageSquare size={11} aria-hidden />
             </HoverTip>
           )}
           {relatedCount > 0 && (

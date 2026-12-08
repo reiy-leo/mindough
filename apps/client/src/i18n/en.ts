@@ -1681,6 +1681,7 @@ export const EN: Record<string, EnValue> = {
   "用顿号或逗号隔开。选类型时显示在名字后面，也能按它搜到。": "Separate with commas. Shown after the name when you pick a category, and searchable.",
   "评论": "Comments",
   "添加评论": "Add comment",
+  "有评论": "Has comments",
   "写评论": "Write a comment",
   "写评论…": "Write a comment…",
   "这条评论的操作": "Comment actions",
