@@ -1296,6 +1296,10 @@ html[data-skin] .is-closed .row-main .row-title[class*='is-mark-'] {
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
 }
+/* 评论小图标和相关任务数一样用浅灰（Rei 2026-12-08 15:12） */
+.meta-comments {
+  color: var(--text-3);
+}
 .state-blocked {
   color: var(--state-blocked);
 }

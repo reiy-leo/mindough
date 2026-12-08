@@ -259,7 +259,7 @@ export function TaskRow({ store, task, showGroup = true, showDate = false, showM
               {formatSignedCny(task.money_cents)}
             </HoverTip>
           )}
-          {/* 有评论（Rei 2026-12-08）：金额后面、相关任务数前面放一个小图标，不带数字、不上色，悬停「有评论」 */}
+          {/* 有评论（Rei 2026-12-08）：金额后面、相关任务数前面放一个小图标，不带数字，跟相关任务数一样浅灰（.meta-comments），悬停「有评论」 */}
           {store.hasTaskComments(task.id) && (
             <HoverTip className="meta-comments" tip={tr('有评论')}>
               <MessageSquare size={11} aria-hidden />
