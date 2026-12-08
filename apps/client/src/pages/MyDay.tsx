@@ -263,7 +263,7 @@ function DayList({ id, section, label, list, all, today }: { id?: string; sectio
     onReorder,
   });
   return (
-    <GridList id={id} ref={reorderGuard.ref} aria-label={label} className="task-list" dragAndDropHooks={dragAndDropHooks} dependencies={[ui.editingId]} items={list.map((i) => ({ ...i, id: i.task.id }))}>
+    <GridList id={id} ref={reorderGuard.ref} aria-label={label} className="task-list" dragAndDropHooks={dragAndDropHooks} dependencies={[ui.editingId, store.commentedTaskIds()]} items={list.map((i) => ({ ...i, id: i.task.id }))}>
       {(item) => (
         <GridListItem id={item.id} textValue={titleOf(store, item.task).slice(0, 40) || tr('任务')} className={`list-item${ui.editingId === item.id ? ' is-selected' : ''}`}>
           {/* 置顶的总在最上面，不能拖（Rei 2026-11-08）；把手那格留空（2026-11-12 起置顶不放图钉，标题加粗） */}

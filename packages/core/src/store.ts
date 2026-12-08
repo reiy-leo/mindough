@@ -3296,14 +3296,24 @@ export class Store {
     return sortPosts(this.list('journal_post').filter((p) => p.task_id === taskId));
   }
 
-  /** 这件任务有没有没删的评论。列表每行都要问，按版本缓存一份有评论的任务 id。 */
-  hasTaskComments(taskId: string): boolean {
+  /**
+   * 有没删评论的任务 id。按版本缓存；内容没变就还是同一个 Set，
+   * 列表（React Aria GridList 的 dependencies）拿它当依赖，评论增删时行才重画，别的改动不连带。
+   */
+  commentedTaskIds(): ReadonlySet<string> {
     if (this.commentedCache?.version !== this._version) {
       const ids = new Set<string>();
       for (const p of this.list('journal_post')) if (p.task_id) ids.add(p.task_id);
-      this.commentedCache = { version: this._version, value: ids };
+      const old = this.commentedCache?.value;
+      const same = !!old && old.size === ids.size && [...ids].every((id) => old.has(id));
+      this.commentedCache = { version: this._version, value: same ? old! : ids };
     }
-    return this.commentedCache.value.has(taskId);
+    return this.commentedCache.value;
+  }
+
+  /** 这件任务有没有没删的评论（列表每行都问，走 commentedTaskIds 的缓存）。 */
+  hasTaskComments(taskId: string): boolean {
+    return this.commentedTaskIds().has(taskId);
   }
 
   /** 全部任务评论（没删的），搜索用。 */

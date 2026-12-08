@@ -124,7 +124,7 @@ export function BacklogPage() {
       {sections ? (
         <SectionedList sections={sections} collapsed={view.collapsed} onCollapsedChange={(collapsed) => setView({ collapsed })} idPrefix="backlog" renderList={(tasks) => plainRows(tasks)} />
       ) : list.length ? (
-        <GridList ref={reorderGuard.ref} aria-label={tr('等待安排的任务')} className="task-list" dragAndDropHooks={dragAndDropHooks} dependencies={[ui.editingId]} items={list}>
+        <GridList ref={reorderGuard.ref} aria-label={tr('等待安排的任务')} className="task-list" dragAndDropHooks={dragAndDropHooks} dependencies={[ui.editingId, store.commentedTaskIds()]} items={list}>
           {(t) => (
             <GridListItem id={t.id} textValue={titleOf(store, t) || tr('任务')} className={`list-item${ui.editingId === t.id ? ' is-selected' : ''}`}>
               {/* 置顶的把手那格换成红色图钉，还是能拖（Rei 2026-11-09） */}

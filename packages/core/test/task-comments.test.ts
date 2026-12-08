@@ -54,8 +54,13 @@ describe('任务评论', () => {
     expect(store.hasTaskComments(a.id)).toBe(false);
     store.restoreJournalPost(c.id);
     expect(store.hasTaskComments(a.id)).toBe(true);
+    // 评论没增删时还是同一个 Set（列表拿它当重画依赖）
+    const ids = store.commentedTaskIds();
+    store.updateTask(b.id, { body_md: 'B2' });
+    expect(store.commentedTaskIds()).toBe(ids);
     store.deleteTask(a.id);
     expect(store.hasTaskComments(a.id)).toBe(false);
+    expect(store.commentedTaskIds()).not.toBe(ids);
   });
 
   it('发了不能改，也不能挪到别的任务；能删、能撤销', async () => {
