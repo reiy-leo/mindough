@@ -6,7 +6,9 @@
  * 同步的（pref key）：
  * - 我的一天：`list_view.myday.section`、`list_view.myday.sort`；
  * - 等待安排：`list_view.backlog.section`；
- * - 每个项目：`project_view.<项目 id>.view` / `.sort` / `.dir` / `.scale` / `.section`（视图、排序、正倒序、时间轴缩放、分区）。
+ * - 每个项目：`project_view.<项目 id>.view` / `.sort` / `.dir` / `.scale` / `.section`（视图、排序、正倒序、时间轴缩放、分区）；
+ * - 项目清单上面选的类型：`projects.category`（Rei 2026-12-09「项目清单中要记住上次选择的类别，不要每次都跳转到“全部”」），
+ *   值是类型 id、`all` 或「没有类型」`__none`。这个以前没存过，没有本机老值，不用迁移。
  * 只在本机的（本机设置 mindough:settings，不同步）：分区收起了哪几段（collapsed）、项目「已结束」那段展开没有（endedOpen），
  * 这两个是看的时候随手点的展开状态，各设备各记；过期积压只有收起状态，也只在本机。
  *
@@ -39,6 +41,20 @@ export const projectViewPrefKey = (groupId: string, field: string) => `project_v
 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
 const given = (v: FieldValue | undefined): v is FieldValue => v !== undefined && v !== null;
+
+/** 项目清单的类型筛选存在这个偏好里。 */
+export const PROJECTS_CATEGORY_PREF = 'projects.category';
+
+/**
+ * 项目清单该选哪个类型：存的是「全部」「没有类型」就照用；存的是类型 id，顺着合并找到留下的那个；
+ * 类型没了（删了、找不到）或值不对，退回「全部」，不写回偏好。类型还在但底下一个项目都没有，也照样选着。
+ * resolve 给类型 id 返回现在的 id（合并过的给留下的那个），没有返回 undefined。
+ */
+export function projectsCategory(raw: FieldValue | undefined, resolve: (id: string) => string | undefined, none: string): string {
+  if (typeof raw !== 'string' || !raw || raw === 'all') return 'all';
+  if (raw === none) return none;
+  return resolve(raw) ?? 'all';
+}
 
 /** 我的一天 / 等待安排 / 过期积压：账户里的值优先，缺的退回本机老设置，收起状态只看本机。 */
 export function syncedListView(pref: PrefReader, page: ListPage, local: unknown): ListViewPrefs {

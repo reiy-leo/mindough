@@ -25,6 +25,7 @@ import { useSettings } from '../lib/settings';
 import { useColorLevel } from '../lib/color-level';
 import { PROJECT_SECTIONS, sortTasks, type ProjectViewPrefs } from '../lib/project-view';
 import { useProjectPrefs } from '../lib/view-hooks';
+import { PROJECTS_CATEGORY_PREF, projectsCategory } from '../lib/view-prefs';
 import { DrawerButton } from '../components/DrawerButton';
 
 import { dataLabel, tr, trc } from '../lib/i18n';
@@ -96,15 +97,18 @@ function GroupCard({ group: g }: { group: Group }) {
 export function GroupsPage() {
   const store = useStore();
   const [creating, setCreating] = useState(false);
-  const [cat, setCat] = useState('all');
+  // 选的类型记在同步偏好里（Rei 2026-12-09，lib/view-prefs 的 projects.category），下次进来、换设备都还是它；类型没了退回「全部」
+  const cat = projectsCategory(store.pref(PROJECTS_CATEGORY_PREF), (id) => store.category(id)?.id, NO_CATEGORY);
+  const setCat = (id: string) => store.setPref(PROJECTS_CATEGORY_PREF, id);
   // 归档了的（Rei 2026-11-05「项目可以归档」）不在主列表，放在最下面折叠的「已归档（N）」一节，默认收起；筛选只管主列表
   const [archivedOpen, setArchivedOpen] = useState(false);
   const archived = store.archivedGroups();
   // 类型（Rei 2026-10-26，和任务、打卡共用一套）：筛选只列有项目挂着的类型，空的不显示
   const all = store.activeGroups();
   const catOf = (g: Group) => store.category(g.category_id);
-  const usedCats = store.categories(true).filter((c) => all.some((g) => catOf(g)?.id === c.id));
-  const hasNone = all.some((g) => !catOf(g));
+  // 选着的类型底下暂时没有项目，也留在筛选里，不然看不出现在筛的是谁
+  const usedCats = store.categories(true).filter((c) => c.id === cat || all.some((g) => catOf(g)?.id === c.id));
+  const hasNone = cat === NO_CATEGORY || all.some((g) => !catOf(g));
   const groups = all.filter((g) => cat === 'all' || (cat === NO_CATEGORY ? !catOf(g) : catOf(g)?.id === cat));
   return (
     <div className="page groups-page">
@@ -135,7 +139,8 @@ export function GroupsPage() {
         <NewButton label={tr('新建项目')} className="groups-new" onPress={() => setCreating(true)} />
       </div>
       {groups.length === 0 ? (
-        archived.length ? null : <Empty title={tr('还没有项目')} hint={tr('项目用来装一批相关任务，比如“搬家”“开发某个功能”')} />
+        // 有项目、只是选着的类型下面没有（记住的类型暂时空了），不说「还没有项目」
+        all.length || archived.length ? null : <Empty title={tr('还没有项目')} hint={tr('项目用来装一批相关任务，比如“搬家”“开发某个功能”')} />
       ) : (
         <div className="card-grid">
           {groups.map((g) => (

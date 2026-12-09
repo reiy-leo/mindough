@@ -2396,6 +2396,7 @@ Rei 2026-11-13 08:38：「错过的倒数日不要直接设置成"已完成"」�
 - 做法照日历视图（CALENDAR.md 第十四节「视图跟着账户同步」）：同步偏好（`pref` 表，一个 key 一行，按 key LWW），一项一个 key，不改表结构、没有新迁移，Worker 存通用行，不用改。
   - 我的一天：`list_view.myday.section`、`list_view.myday.sort`；等待安排：`list_view.backlog.section`；
   - 每个项目：`project_view.<项目 id>.view` / `.sort` / `.dir` / `.scale` / `.section`。
+  - 项目列表选的类型：`projects.category`（值是类型 id、`all` 或 `__none`）。以前没存过，不用迁移。类型删了、找不到时读成「全部」，不写回；并进别的类型时读成留下的那个。代码在 `lib/view-prefs.ts` 的 `projectsCategory`，`pages/Groups.tsx` 直接读写。
   - 改了同步项时这一页（这个项目）的同步项全写一遍，值没变的 `setPref` 不写，所以只有真改的那项出新时间戳。
 - 只在本机（`mindough:settings`）：分区收起状态 `collapsed`、项目「已结束」`endedOpen`、我的一天「已完成」`myDayDoneOpen`、过期积压收起状态、倒数日页 `listViews.countdown`（Rei 没提，照旧）、添加框草稿（`lib/list-draft`）。收起 / 展开是看的时候随手点的，各设备各记（我定的）。
 - 读：账户里有用账户的，缺的那项退回本机老设置（`listViews` / `projectViews` 里原来的值），都没有按默认；本机老设置里的同步项以后不再写，只当退路。

@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { FieldValue, Store } from '@mindough/core';
-import { installViewPrefsMigration, listViewPrefKey, localListPatch, localProjectPatch, migrateViewPrefs, projectViewPrefKey, syncedListView, syncedProjectView, writeListView, writeProjectView } from './view-prefs';
+import { installViewPrefsMigration, listViewPrefKey, PROJECTS_CATEGORY_PREF, projectsCategory, localListPatch, localProjectPatch, migrateViewPrefs, projectViewPrefKey, syncedListView, syncedProjectView, writeListView, writeProjectView } from './view-prefs';
 import { normalizeListView } from './list-views';
 import { normalizePrefs } from './project-view';
 import type { SyncView } from './sync';
@@ -144,5 +144,27 @@ describe('installViewPrefsMigration', () => {
     expect(p.writes).toEqual(['list_view.myday.section="project"', 'list_view.myday.sort="manual"']);
     expect(subs.size).toBe(0);
     stop();
+  });
+});
+
+describe('projectsCategory（项目列表记住选的类型）', () => {
+  const resolve = (id: string) => ({ c1: 'c1', old: 'c2', c2: 'c2' } as Record<string, string>)[id];
+  it('没存过、存的是 all：全部', () => {
+    expect(projectsCategory(undefined, resolve, '__none')).toBe('all');
+    expect(projectsCategory('all', resolve, '__none')).toBe('all');
+  });
+  it('存的类型还在：用它；没有类型照用', () => {
+    expect(projectsCategory('c1', resolve, '__none')).toBe('c1');
+    expect(projectsCategory('__none', resolve, '__none')).toBe('__none');
+  });
+  it('并进别的类型：换成留下的那个', () => {
+    expect(projectsCategory('old', resolve, '__none')).toBe('c2');
+  });
+  it('类型没了、值不对：退回全部，不写偏好', () => {
+    const p = prefs({ [PROJECTS_CATEGORY_PREF]: 'gone' });
+    expect(projectsCategory(p.pref(PROJECTS_CATEGORY_PREF), resolve, '__none')).toBe('all');
+    expect(projectsCategory(3, resolve, '__none')).toBe('all');
+    expect(projectsCategory('', resolve, '__none')).toBe('all');
+    expect(p.writes).toEqual([]);
   });
 });
