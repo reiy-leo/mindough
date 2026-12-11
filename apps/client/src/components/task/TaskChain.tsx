@@ -66,7 +66,8 @@ export function useMyDayDates(store: Store): Map<string, DateKey[]> {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   return useMemo(() => {
     const m = new Map<string, DateKey[]>();
-    for (const e of store.list('my_day')) (m.get(e.task_id) ?? m.set(e.task_id, []).get(e.task_id)!).push(e.date);
+    // 项目关了「出现在我的一天」的行不算（Rei 2026-12-11，Store.isMutedEntry）
+    for (const e of store.list('my_day')) if (!store.isMutedEntry(e)) (m.get(e.task_id) ?? m.set(e.task_id, []).get(e.task_id)!).push(e.date);
     return m;
   }, [store, store.version]);
 }

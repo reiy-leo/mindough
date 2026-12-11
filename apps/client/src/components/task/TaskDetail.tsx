@@ -879,7 +879,9 @@ function Detail({ task, mode }: { task: Task; mode: DetailMode }) {
   const patch = (p: Partial<Task>) => store.updateTask(task.id, p);
   // 置顶的每天都在我的一天里（Rei 2026-11-08）
   const pinned = store.isPinned(task);
-  const inDay = pinned || store.isInMyDay(task.id, today);
+  // 项目关了「出现在我的一天」（Rei 2026-12-11）：不算在里面，顶栏太阳和菜单里的「加入我的一天」都不给
+  const dayOff = store.myDayOff(task.id);
+  const inDay = !dayOff && (pinned || store.isInMyDay(task.id, today));
   const finished = isFinished(task.status);
   const recurring = isHabit(task); // 打卡（重复的倒数日不算，Rei 2026-11-12）
   const derived = store.derived().get(task.id);
@@ -947,7 +949,7 @@ function Detail({ task, mode }: { task: Task; mode: DetailMode }) {
     unarchive: () => archiveHabit(store, ui, task.id, false),
     delete: () => setConfirmDelete(true),
   };
-  const menu: MenuAction[] = detailMenu(task, inDay, { pinned, enabled: store.pinEnabled() }, locked ? undefined : marks)
+  const menu: MenuAction[] = detailMenu(task, inDay, { pinned, enabled: store.pinEnabled(), dayOff }, locked ? undefined : marks)
     .filter((e) => !locked || !(e.id === 'myday' || e.id === 'pin' || e.id === 'unpin'))
     .map((e) => ({ ...e, icon: MENU_ICON[e.id], onAction: MENU_DO[e.id] }));
 
@@ -998,11 +1000,13 @@ function Detail({ task, mode }: { task: Task; mode: DetailMode }) {
         }
         headerEnd={
           <>
-            <Tip content={inDay ? tr('移出我的一天') : tr('加入我的一天')}>
-              <RacButton className={`icon-btn myday-toggle${inDay ? ' is-on' : ''}`} aria-label={inDay ? tr('移出我的一天') : tr('加入我的一天')} aria-pressed={inDay} isDisabled={locked} onPress={() => toggleMyDay(store, ui, task.id)}>
-                <Sun size={18} />
-              </RacButton>
-            </Tip>
+            {!dayOff && (
+              <Tip content={inDay ? tr('移出我的一天') : tr('加入我的一天')}>
+                <RacButton className={`icon-btn myday-toggle${inDay ? ' is-on' : ''}`} aria-label={inDay ? tr('移出我的一天') : tr('加入我的一天')} aria-pressed={inDay} isDisabled={locked} onPress={() => toggleMyDay(store, ui, task.id)}>
+                  <Sun size={18} />
+                </RacButton>
+              </Tip>
+            )}
             {/* 添加评论（docs/JOURNAL.md「任务评论」）：完成、关闭、严格模式锁着也能加 */}
             <Tip content={tr('添加评论')}>
               <RacButton className="icon-btn comment-add" aria-label={tr('添加评论')} onPress={() => setCommentAsk((a) => ({ id: task.id, n: a.id === task.id ? a.n + 1 : 1 }))}>

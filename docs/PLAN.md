@@ -1182,6 +1182,13 @@ Rei 2026-11-22 20:29：「项目中我关闭了"出现在我的一天"后，我�
 - 代定、待 Rei 确认：补打卡后面几天的虚拟行也藏（点补打卡那天的真行是手动的，照常在）；手动加的行不管开关；以前已经写成手动样子的行（包括这次生产库那 4 件）认不出是系统加的，照常显示，要么手动移出，要么改一次数据。
 - 测试：core `test/myday-muted.test.ts`（9 例）、`myday-date-join.test.ts` 改一条断言；client `lib/myday-items.test.ts` 加一例。
 
+**关了开关，项目里的任务整个不在我的一天 ✅**
+Rei 2026-12-11 13:35：「项目中的任务，turn off 出现在我的一天 后所有今天的和手动标记为我的一天的任务从我的一天中消失，turn on反之」。
+- 做法还是读的时候藏，不删、不写墓碑：`Store.isMutedEntry` 不再只认系统行，项目关了开关的行都藏（`visibleDayEntries`、`visibleMyDayRows`、`isInMyDay`、`backlog`、任务链的我的一天日期都经它）。`pinnedDayItems` 跳过关了开关的项目，置顶本身不动。`suggestions` 也跳过这些任务。
+- 入口：`Store.myDayOff(taskId)`。任务行、详情顶栏的太阳，详情、打卡页菜单的「加入 / 移出我的一天」（`task-menu.ts` 的 `dayOff`），搜索结果的「加入我的一天」都不给；`toggleMyDay` 兜底不写。新建面板、深链接新建到这种项目里不放进我的一天，提示也不说放进了。补打卡照样记（写行），提示换成「打的进度会算到 {when}」。
+- 不变：过期积压照旧列；侧栏数字、小组件走 `dayItems`，跟着变；没日期的回到等待安排（置顶的也回）。
+- 测试：core `test/myday-muted.test.ts`（11 例）、`myday-auto` / `group-archive` / `task-pin` 各改一条；client `lib/myday-items.test.ts` 改一条、`lib/task-menu.test.ts` 加两例。
+
 **添加框固定在列表顶上**
 - `QuickAddBar` 外面包一层 `.add-bar-sticky`（sticky、top 0），框下面那行日期、件数（`meta`）放进同一层。我的一天、待安排、可做、项目页四处都是它。打卡、倒数日页没有这种添加框。
 - 底色用页面底色（WinUI 的渐变也照样铺），列表滚过去不会透出来。顶上放一个 1px 的哨兵，看不见了（滚动了）就加 `is-stuck`，底下出一条细分隔线。

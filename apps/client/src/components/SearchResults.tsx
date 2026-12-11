@@ -73,7 +73,9 @@ export function SearchTaskRow({ id, title, snippet, active, onHover, onOpen }: R
   if (!t) return null;
   const v = viewOf(store, t);
   // 置顶的每天都在我的一天里（Rei 2026-11-08）
-  const inDay = store.isPinned(t) || store.isInMyDay(id);
+  // 项目关了「出现在我的一天」（Rei 2026-12-11）：不放「加入我的一天」
+  const dayOff = store.myDayOff(id);
+  const inDay = !dayOff && (store.isPinned(t) || store.isInMyDay(id));
   const ended = isFinished(t.status);
   const endCls = t.status === '完成' ? ' is-done' : t.status === '关闭' ? ' is-closed' : '';
   return (
@@ -89,7 +91,7 @@ export function SearchTaskRow({ id, title, snippet, active, onHover, onOpen }: R
           </span>
         </span>
       </RacButton>
-      {!ended && (
+      {!ended && !dayOff && (
         <RacButton className={`btn btn-tonal palette-add${inDay ? ' is-on' : ''}`} onPress={() => toggleMyDay(store, ui, id)} aria-label={inDay ? tr('移出我的一天') : tr('加入我的一天')}>
           {inDay ? <Sun size={15} /> : <SunDim size={15} />}
           {inDay ? tr('已在今天') : tr('加入我的一天')}

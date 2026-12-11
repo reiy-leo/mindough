@@ -906,8 +906,8 @@ export const EN: Record<string, EnValue> = {
   "编辑项目": "Edit Project",
   "项目名字": "Project name",
   "出现在我的一天": "Show in My Day",
-  "到了该做的那天，项目里的任务直接放进我的一天。": "On the day they’re due, this project’s tasks go straight into My Day.",
-  "项目里的任务不会自己出现在我的一天，到了那天只放在建议里。": "This project’s tasks won’t join My Day on their own; on the day they’re due, they only show up in suggestions.",
+  "到了该做的那天，项目里的任务放进我的一天。": "On the day they’re due, this project’s tasks go into My Day.",
+  "项目里的任务都不在我的一天显示，手动加的也不显示。打开后都回来。": "None of this project’s tasks show in My Day, even ones you added yourself. Turn this on to bring them back.",
   "改名：{name}": "Rename: {name}",
 
   // ── 资料库页 ──
@@ -1443,6 +1443,7 @@ export const EN: Record<string, EnValue> = {
   "预览「{name}」": "Preview “{name}”",
   "已在我的一天里，打的进度会算到 {when}": "Already in My Day. Progress counts toward {when}",
   "已放进我的一天，打的进度会算到 {when}": "Added to My Day. Progress counts toward {when}",
+  "打的进度会算到 {when}": "Progress counts toward {when}",
   "补 {when} 的打卡 · 已在我的一天": "Making up {when} · in My Day",
   "补打卡：补 {when} 的": "Make up for {when}",
   "{date}：补打完成": "{date}: made up later",

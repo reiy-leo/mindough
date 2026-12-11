@@ -284,7 +284,8 @@ function Composer() {
     // 和「接在后面」的那件已经有前后关系了，就不再标相关
     for (const rid of d.related) if (rid !== req.after && store.get('task', rid)) store.linkTasks(t.id, rid);
     // 只有从「我的一天」新建的才放进今天（Rei 2026-10-16 改了 M0 决定 8）；别处新建、没日期的默认在「待安排」
-    const toMyDay = shouldJoinMyDay({ fromMyDay: !!req.myDay, recurring, date: d.date, today });
+    // 放进关了「出现在我的一天」的项目（Rei 2026-12-11）：不加进我的一天，提示也不说进了我的一天
+    const toMyDay = shouldJoinMyDay({ fromMyDay: !!req.myDay, recurring, date: d.date, today }) && !store.myDayOff(t.id);
     if (toMyDay) store.addToMyDay(t.id);
     ui.closeQuickCreate();
     const name = clipName(titleOf(store, store.get('task', t.id) ?? t));

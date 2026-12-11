@@ -101,15 +101,20 @@ describe('归档项目的任务', () => {
     expect(inDay(store)).toContain(t.id);
   });
 
-  it('不进建议（关着「出现在我的一天」的项目也一样），取消后回到建议', async () => {
+  it('不进建议；关着「出现在我的一天」的项目取消归档后也不进建议（Rei 2026-12-11 起关着的项目整个不在我的一天）', async () => {
     const { store } = await open();
     const g = group(store, '搬家', false);
     const t = store.createTask({ body_md: '打包', group_id: g.id, scheduled_date: today(store) }, { joinMyDay: false });
-    expect(sugg(store)).toEqual([t.id]);
+    expect(sugg(store)).toEqual([]);
     store.archiveGroup(g.id);
     expect(sugg(store)).toEqual([]);
     store.unarchiveGroup(g.id);
-    expect(sugg(store)).toEqual([t.id]);
+    expect(sugg(store)).toEqual([]);
+    // 打开开关：自动进我的一天，还是不在建议里
+    store.updateGroup(g.id, { my_day_auto: true });
+    expect(store.syncAutoMyDay()).toBe(1);
+    expect(inDay(store)).toEqual([t.id]);
+    expect(sugg(store)).toEqual([]);
   });
 
   it('不在待安排和 activeTasks 里；不在项目里的、别的项目的照旧', async () => {

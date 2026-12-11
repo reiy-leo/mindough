@@ -90,3 +90,18 @@ describe('收藏 / 紧急 / 重要开关（Rei 2026-11-19「单独一个section�
     expect(ids(m)).toBe('unarchive |delete');
   });
 });
+
+describe('项目关了「出现在我的一天」（Rei 2026-12-11）', () => {
+  const line = (m: { id: string; separator?: boolean }[]) => m.map((e) => (e.separator ? `|${e.id}` : e.id)).join(' ');
+  it('详情菜单不给「加入 / 移出我的一天」，置顶照常', () => {
+    const base = { status: '待办' as const, recurrence: null, completion_mode: 'once' as const };
+    expect(line(detailMenu(base, false, { pinned: false, enabled: true, dayOff: true }))).toBe('pin |close |delete');
+    expect(line(detailMenu({ ...base, pinned_at: 'x' }, false, { pinned: true, enabled: true, dayOff: true }))).toBe('unpin |close |delete');
+    expect(line(detailMenu(base, false, { pinned: false, enabled: false, dayOff: true }))).toBe('|close |delete');
+  });
+  it('打卡行菜单也一样', async () => {
+    const { habitMenu } = await import('./task-menu');
+    expect(line(habitMenu(false, false, false, true, true))).toBe('open |pin |archive');
+    expect(line(habitMenu(false, false, false, false, true))).toBe('open |archive');
+  });
+});

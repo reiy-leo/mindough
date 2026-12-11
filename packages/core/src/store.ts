@@ -2762,10 +2762,22 @@ export class Store {
     return !!g && inMutedGroup(task, new Map([[g.id, g]]));
   }
 
-  /** 这一行是系统加的、任务所在项目关了「出现在我的一天」：藏起来，不算在我的一天里（Rei 2026-11-22，myday.ts isMutedAutoEntry）。 */
+  /**
+   * 这件任务整个不在我的一天吗（Rei 2026-12-11）：所在项目关了「出现在我的一天」。
+   * 界面上的「加入我的一天」入口（太阳按钮、菜单、搜索结果）看它藏起来；没这件任务算 false。
+   */
+  myDayOff(taskId: string): boolean {
+    const t = this.tables.task.get(taskId);
+    return !!t && !t.deleted && this.inMutedGroup(t);
+  }
+
+  /**
+   * 任务所在项目关了「出现在我的一天」：这一行藏起来，不算在我的一天里（myday.ts isMutedDayEntry）。
+   * 2026-11-22 起只藏系统加的行；2026-12-11 起手动加的也藏（Rei「turn off 出现在我的一天 后所有今天的和手动标记为我的一天的任务从我的一天中消失」），行不删，打开开关就回来。
+   */
   isMutedEntry(e: Pick<TableMap['my_day'], 'task_id' | 'added_at' | 'date'>): boolean {
     const t = this.tables.task.get(e.task_id);
-    return !!t && !t.deleted && isAutoEntry(e) && this.inMutedGroup(t);
+    return !!t && !t.deleted && this.inMutedGroup(t);
   }
 
   /** 那天我的一天里看得见的行（活的、去掉 isMutedEntry 藏起来的）。 */
@@ -2774,6 +2786,9 @@ export class Store {
   }
 
   isInMyDay(taskId: string, date: string = this.today()): boolean {
+    // 项目关了「出现在我的一天」：一律不算（Rei 2026-12-11）
+    const own = this.tables.task.get(taskId);
+    if (own && !own.deleted && this.inMutedGroup(own)) return false;
     if (this.list('my_day').some((e) => e.task_id === taskId && e.date === date && !this.isMutedEntry(e))) return true;
     // 今天要打的打卡是虚拟行（Rei 2026-11-09，myday.ts checkInDayItems）：没移出过就算在
     const t = this.get('task', taskId);
@@ -2826,7 +2841,8 @@ export class Store {
     // 归档了的项目里的任务不进待安排（Rei 2026-11-05）
     // 置顶的任务每天都在我的一天里，不进待安排（Rei 2026-11-08）
     // 藏起来的自动行（项目关了「出现在我的一天」，Rei 2026-11-22）不算在今天里，任务回到待安排
-    return backlogTasks(this.activeTasks().filter((t) => !this.pinnedAt(t)), this.visibleMyDayRows(today), today);
+    // 置顶的、但项目关了「出现在我的一天」的（Rei 2026-12-11）：不在我的一天，照普通任务算
+    return backlogTasks(this.activeTasks().filter((t) => !this.pinnedAt(t) || this.inMutedGroup(t)), this.visibleMyDayRows(today), today);
   }
 
   /** 过期积压：定了日期、没做完、已经过期的任务，最近过期在上；没到期的不放（见 overdue-backlog.ts，Rei 2026-11-11）。 */

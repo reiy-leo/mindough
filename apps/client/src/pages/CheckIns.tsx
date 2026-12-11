@@ -71,9 +71,11 @@ export function CheckInsPage() {
     const id = menuTask.current;
     const t = id ? store.get('task', id) : undefined;
     if (!t) return [];
-    const inDay = dayIds.has(t.id) || store.isPinned(t);
+    // 项目关了「出现在我的一天」（Rei 2026-12-11）：不算在里面，菜单不给「加入我的一天」
+    const dayOff = store.myDayOff(t.id);
+    const inDay = !dayOff && (dayIds.has(t.id) || store.isPinned(t));
     const icon = { open: <PanelRight size={16} />, myday: inDay ? <SunDim size={16} /> : <Sun size={16} />, pin: <Pin size={16} />, unpin: <PinOff size={16} />, archive: <Archive size={16} />, unarchive: <ArchiveRestore size={16} /> };
-    return habitMenu(!!t.archived_at, inDay, store.isPinned(t), store.pinEnabled()).map((e) => ({
+    return habitMenu(!!t.archived_at, inDay, store.isPinned(t), store.pinEnabled(), dayOff).map((e) => ({
       ...e,
       icon: icon[e.id],
       onAction: () => {

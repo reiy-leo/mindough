@@ -85,7 +85,9 @@ export function TaskRow({ store, task, showGroup = true, showDate = false, showM
   const done = !closed && (doneOverride ?? (tick ? !!store.progress(task.id, today)?.met : task.status === '完成'));
   // 置顶的每天都在我的一天里（Rei 2026-11-08）
   const pinned = store.isPinned(task);
-  const inDay = pinned || store.isInMyDay(task.id, today);
+  // 项目关了「出现在我的一天」（Rei 2026-12-11）：不算在里面，也不给太阳按钮
+  const dayOff = store.myDayOff(task.id);
+  const inDay = !dayOff && (pinned || store.isInMyDay(task.id, today));
   const state = v.derived?.state;
   const rec = parseRecurrence(task.recurrence);
   // 打卡（重复的倒数日不算，Rei 2026-11-12）：行首重复图标、补打卡按钮只给打卡
@@ -306,7 +308,7 @@ export function TaskRow({ store, task, showGroup = true, showDate = false, showM
         </span>
       )}
       {trailing}
-      {showMyDay && (
+      {showMyDay && !dayOff && (
         <RacButton
           className={`icon-btn myday-btn${inDay ? ' is-on' : ''}`}
           aria-label={inDay ? tr('移出我的一天') : tr('加入我的一天')}

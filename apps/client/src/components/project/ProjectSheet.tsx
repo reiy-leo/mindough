@@ -1,6 +1,6 @@
 /**
  * 新建项目和编辑项目用的同一个面板（Rei 2026-11-02「新建项目的弹窗需要优化，删掉默认资料库，开始结束删掉。和编辑窗口统一」）。
- * 两边字段一样：图标预览 + 名字 + 颜色和图标（IconStylePicker，2026-11-04 起项目能选颜色）+「出现在我的一天」开关（Rei 2026-11-02，存在 group.my_day_auto，默认开）+「默认日期：今天」开关（Rei 2026-11-09，group.default_date_today，默认关）。只有标题和主按钮不同：新建是「新建项目」+「创建」，编辑是「编辑项目」+「保存」。
+ * 两边字段一样：图标预览 + 名字 + 颜色和图标（IconStylePicker，2026-11-04 起项目能选颜色）+「出现在我的一天」开关（Rei 2026-11-02，存在 group.my_day_auto，默认开；关着时项目里的任务都不在我的一天显示，手动加的也藏，见 core Store.isMutedEntry）+「默认日期：今天」开关（Rei 2026-11-09，group.default_date_today，默认关）。只有标题和主按钮不同：新建是「新建项目」+「创建」，编辑是「编辑项目」+「保存」。
  * 「资料库」多选（Rei 2026-11-10，LibrarySelect）：选中的库里的任务自动进这个项目，保存时 store.setGroupLibraries 关联并挪任务。
  * 开始 / 结束、类型、默认资料库界面上不再填，数据字段还在（老项目照常读）；新建的项目这几项都是空的。
  */
@@ -75,7 +75,7 @@ export function ProjectSheet({ store, group, onClose }: { store: Store; group?: 
         <div className="setting project-edit-myday">
           <div className="setting-text">
             <div className="setting-name">{tr('出现在我的一天')}</div>
-            <div className="setting-hint">{myDay ? tr('到了该做的那天，项目里的任务直接放进我的一天。') : tr('项目里的任务不会自己出现在我的一天，到了那天只放在建议里。')}</div>
+            <div className="setting-hint">{myDay ? tr('到了该做的那天，项目里的任务放进我的一天。') : tr('项目里的任务都不在我的一天显示，手动加的也不显示。打开后都回来。')}</div>
           </div>
           <Switch label={tr('出现在我的一天')} isSelected={myDay} onChange={setMyDay} />
         </div>

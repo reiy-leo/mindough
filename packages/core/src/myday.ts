@@ -85,17 +85,18 @@ export function isPinned(task: { pinned_at?: string | null } | null | undefined)
  */
 export function pinnedDayItems(
   tasks: Iterable<Task>,
-  groups: readonly Pick<Group, 'id' | 'deleted' | 'archived_at'>[] | ReadonlyMap<string, Pick<Group, 'deleted' | 'archived_at'>>,
+  groups: readonly (Pick<Group, 'id' | 'deleted' | 'archived_at'> & { my_day_auto?: boolean })[] | ReadonlyMap<string, Pick<Group, 'deleted' | 'archived_at'> & { my_day_auto?: boolean }>,
   checkIns: readonly CheckIn[],
   date: DateKey,
   now: Date,
   pinOf: PinOf = pinnedAtOf,
 ): MyDayItem[] {
-  const gm = groups instanceof Map ? groups : new Map((groups as readonly Pick<Group, 'id' | 'deleted' | 'archived_at'>[]).map((g) => [g.id, g]));
+  const gm = groups instanceof Map ? groups : new Map((groups as readonly (Pick<Group, 'id' | 'deleted' | 'archived_at'> & { my_day_auto?: boolean })[]).map((g) => [g.id, g]));
   const out: Array<MyDayItem & { pin: string }> = [];
   for (const task of tasks) {
     const pin = pinOf(task);
-    if (!pin || task.deleted || task.archived_at || inArchivedGroup(task, gm)) continue;
+    // 项目关了「出现在我的一天」：置顶的也不在我的一天显示（Rei 2026-12-11），置顶本身不动，打开开关就回来
+    if (!pin || task.deleted || task.archived_at || inArchivedGroup(task, gm) || inMutedGroup(task, gm)) continue;
     const done = isDoneOn(task, checkIns, date, now);
     // 只做一次的做完了：只留做完那天
     if (done && !task.recurrence && (!task.done_at || dayOf(task.done_at) !== date)) continue;
@@ -139,7 +140,7 @@ export function isCheckInDayCandidate(
   date: DateKey,
   pinOf: PinOf = pinnedAtOf,
 ): boolean {
-  // 项目关了「出现在我的一天」的不自己出现（Rei 2026-11-22），到了那天进建议（suggestions）
+  // 项目关了「出现在我的一天」的不出现，也不进建议（Rei 2026-12-11）
   return !task.deleted && !pinOf(task) && dueToday(task, date) && !inArchivedGroup(task, groups) && !inMutedGroup(task, groups);
 }
 
@@ -201,7 +202,7 @@ export function makeupDayItems(
   const list = [...entries];
   const out: MyDayItem[] = [];
   for (const task of tasks) {
-    // 项目关了「出现在我的一天」的不带（Rei 2026-11-22）；点补打卡那天写的真行是手动的，照常在
+    // 项目关了「出现在我的一天」的不带（Rei 2026-11-22）；点补打卡那天写的真行也藏（Rei 2026-12-11，Store.isMutedEntry）
     if (seen.has(task.id) || pinOf(task) || inArchivedGroup(task, gm) || inMutedGroup(task, gm)) continue;
     const st = makeupState(task, checkIns, date, now);
     if (!st || !makeupStarted(task.id, list, st.node, addDays(date, -1))) continue;
@@ -356,12 +357,12 @@ export function inMutedGroup(task: { group_id: string | null }, groups: Readonly
 }
 
 /**
- * 系统自己放进来的行（isAutoEntry：项目自动加、日期设成今天、打卡虚拟行拖过落成的），任务所在项目关了「出现在我的一天」：
- * 不显示、不算在我的一天里（Rei 2026-11-22）。只在读的时候藏，不删行、不写墓碑，项目重新打开开关就回来；各设备读同样的数据，结果一样。
- * 用户手动加的（added_at 是真实时刻）照常显示；置顶的不走 my_day 表，也不受影响。
+ * 我的一天的这一行要藏起来吗（Rei 2026-12-11「turn off 出现在我的一天 后所有今天的和手动标记为我的一天的任务从我的一天中消失，turn on反之」）：
+ * 任务所在项目关了「出现在我的一天」，系统加的、手动加的都不显示，也不算在我的一天里。
+ * 只在读的时候藏，不删行、不写墓碑，项目重新打开开关就都回来；各设备读同样的数据，结果一样。
  */
-export function isMutedAutoEntry(e: Pick<MyDayEntry, 'added_at' | 'date'>, task: { group_id: string | null } | undefined, groups: ReadonlyMap<string, { deleted?: boolean; my_day_auto?: boolean }>): boolean {
-  return !!task && isAutoEntry(e) && inMutedGroup(task, groups);
+export function isMutedDayEntry(task: { group_id: string | null } | undefined, groups: ReadonlyMap<string, { deleted?: boolean; my_day_auto?: boolean }>): boolean {
+  return !!task && inMutedGroup(task, groups);
 }
 
 /** 自动行的 added_at：那天 00:00Z 的字面值（isAutoEntry 靠它认）。 */
@@ -379,7 +380,7 @@ function inAutoGroup(task: Task, groups: ReadonlyMap<string, Group>): boolean {
 const groupMap = (groups: readonly Group[] | undefined) => new Map((groups ?? []).map((g) => [g.id, g]));
 
 /**
- * 建议区：今天到期的、今天要打卡的、刚解锁的；已在今天清单里的、会自动进我的一天的（开着开关的项目里的）不再建议。
+ * 建议区：今天到期的、今天要打卡的、刚解锁的；已在今天清单里的、项目里的（开着开关的自动进来，关着的整个不在我的一天）不再建议。
  * 归档了的项目里的任务也不建议（Rei 2026-11-05）。
  */
 export function suggestions(input: SuggestionInput): Suggestion[] {
@@ -388,7 +389,8 @@ export function suggestions(input: SuggestionInput): Suggestion[] {
   // 置顶的每天都在我的一天里（Rei 2026-11-08），不再建议
   // 今天要打的打卡自己就在我的一天里（Rei 2026-11-09，checkInDayItems），不再建议；移出了当天的也不再建议
   const pinOf = input.pinOf ?? pinnedAtOf;
-  return dueTodayCandidates(input).filter((s) => !inToday.has(s.task.id) && !pinOf(s.task) && !inAutoGroup(s.task, groups) && !inArchivedGroup(s.task, groups) && !isCheckInDayCandidate(s.task, groups, input.today, pinOf));
+  // 项目关了「出现在我的一天」的也不建议（Rei 2026-12-11）：这个项目的任务整个不在我的一天
+  return dueTodayCandidates(input).filter((s) => !inToday.has(s.task.id) && !pinOf(s.task) && !inAutoGroup(s.task, groups) && !inArchivedGroup(s.task, groups) && !inMutedGroup(s.task, groups) && !isCheckInDayCandidate(s.task, groups, input.today, pinOf));
 }
 
 /**

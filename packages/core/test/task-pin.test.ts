@@ -108,11 +108,14 @@ describe('我的一天', () => {
     expect(openIds(store)).toEqual([t.id]);
   });
 
-  it('项目关了「出现在我的一天」也在；项目归档了不显示，取消归档回来', async () => {
+  it('项目关了「出现在我的一天」不显示、打开回来（Rei 2026-12-11）；项目归档了不显示，取消归档回来', async () => {
     const { store } = await open();
     const g = group(store, '搬家', false);
     const t = store.createTask({ body_md: '打包', group_id: g.id });
     store.pinTask(t.id);
+    expect(openIds(store)).toEqual([]);
+    expect(store.isPinned(store.get('task', t.id)!)).toBe(true);
+    store.updateGroup(g.id, { my_day_auto: true });
     expect(openIds(store)).toEqual([t.id]);
     store.archiveGroup(g.id);
     expect(openIds(store)).toEqual([]);

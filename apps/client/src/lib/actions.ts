@@ -175,6 +175,8 @@ export function togglePin(store: Store, ui: Ui, taskId: string) {
 }
 
 export function toggleMyDay(store: Store, ui: Ui, taskId: string) {
+  // 项目关了「出现在我的一天」（Rei 2026-12-11）：入口都藏了，这里兜底不写，免得加了也看不到
+  if (store.myDayOff(taskId)) return;
   // 置顶的每天都在我的一天里（Rei 2026-11-08）：移出没用，提示先取消置顶
   if (store.isPinned(taskId)) {
     ui.toast({ message: tr('置顶的任务每天都在我的一天里，要移出先取消置顶'), actions: [{ label: tr('取消置顶'), onPress: () => togglePin(store, ui, taskId) }] });
@@ -202,5 +204,7 @@ export function startMakeup(store: Store, ui: Ui, taskId: string) {
     return;
   }
   store.startMakeup(taskId);
-  ui.toast({ tone: 'success', message: tr('已放进我的一天，打的进度会算到 {when}', { when }) });
+  // 项目关了「出现在我的一天」：照样记补打卡，只是我的一天里不显示（Rei 2026-12-11）
+  if (store.myDayOff(taskId)) ui.toast({ tone: 'success', message: tr('打的进度会算到 {when}', { when }) });
+  else ui.toast({ tone: 'success', message: tr('已放进我的一天，打的进度会算到 {when}', { when }) });
 }

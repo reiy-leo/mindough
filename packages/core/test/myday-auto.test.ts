@@ -100,7 +100,7 @@ describe('项目里的任务直接进我的一天', () => {
     expect(store.raw('my_day', myDayEntryId(t.id, today(store)))?.deleted).toBe(true);
   });
 
-  it('项目关了「出现在我的一天」：不自动加，回到建议里；完成了的不加', async () => {
+  it('项目关了「出现在我的一天」：不自动加，也不进建议（Rei 2026-12-11）；完成了的不加', async () => {
     const { store } = await open();
     const off = group(store, false);
     const on = group(store);
@@ -108,7 +108,7 @@ describe('项目里的任务直接进我的一天', () => {
     const b = store.createTask({ body_md: '做完了', group_id: on.id, scheduled_date: today(store) }, { joinMyDay: false });
     store.updateTask(b.id, { status: '完成' });
     expect(store.syncAutoMyDay()).toBe(0);
-    expect(sugg(store)).toEqual([a.id]);
+    expect(sugg(store)).toEqual([]);
     store.updateGroup(off.id, { my_day_auto: true });
     expect(store.get('group', off.id)?.my_day_auto).toBe(true);
     expect(store.syncAutoMyDay()).toBe(1);

@@ -67,7 +67,7 @@ export function runDeepLink(store: Store, ui: Ui, a: DeepLinkAction): void {
       // 没写内容：打开新建面板，参数预填好
       if (!a.text) return ui.openQuickCreate(defaults, { myDay: a.myDay });
       const t = store.createTask({ ...defaults, body_md: a.text });
-      if (shouldJoinMyDay({ fromMyDay: a.myDay, recurring: false, date: a.date, today })) store.addToMyDay(t.id);
+      if (shouldJoinMyDay({ fromMyDay: a.myDay, recurring: false, date: a.date, today }) && !store.myDayOff(t.id)) store.addToMyDay(t.id);
       ui.toast(
         {
           tone: 'success',

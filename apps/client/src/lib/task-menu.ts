@@ -43,23 +43,28 @@ function markGroup(marks: MarkState): DetailMenuEntry[] {
   ];
 }
 
-/** 我的一天这一组：没置顶的「加入 / 移出我的一天」+「置顶」；置顶了的只有「取消置顶」。置顶类型不显示了：只有我的一天。 */
-function dayGroup<T extends string>(inDay: boolean, pinned: boolean, pinEnabled = true): { id: T; label: string }[] {
+/**
+ * 我的一天这一组：没置顶的「加入 / 移出我的一天」+「置顶」；置顶了的只有「取消置顶」。置顶类型不显示了：只有我的一天。
+ * dayOff：项目关了「出现在我的一天」（Rei 2026-12-11），不给「加入 / 移出我的一天」，置顶 / 取消置顶照常。
+ */
+function dayGroup<T extends string>(inDay: boolean, pinned: boolean, pinEnabled = true, dayOff = false): { id: T; label: string }[] {
   if (pinned && pinEnabled) return [{ id: 'unpin' as T, label: tr('取消置顶') }];
   const day = { id: 'myday' as T, label: inDay ? tr('移出我的一天') : tr('加入我的一天') };
-  return pinEnabled ? [day, { id: 'pin' as T, label: tr('置顶') }] : [day];
+  const pin = { id: 'pin' as T, label: tr('置顶') };
+  if (dayOff) return pinEnabled ? [pin] : [];
+  return pinEnabled ? [day, pin] : [day];
 }
 
 export function detailMenu(
   task: Pick<Task, 'status' | 'recurrence' | 'completion_mode' | 'archived_at' | 'pinned_at'>,
   inDay: boolean,
-  pin: { pinned: boolean; enabled: boolean } = { pinned: !!task.pinned_at, enabled: true },
+  pin: { pinned: boolean; enabled: boolean; dayOff?: boolean } = { pinned: !!task.pinned_at, enabled: true },
   marks?: MarkState,
 ): DetailMenuEntry[] {
   const finished = isFinished(task.status);
   // 重复的倒数日（Rei 2026-11-12）不是打卡：还是「关闭」，没有归档
   const recurring = !!task.recurrence && task.completion_mode !== 'countdown';
-  const out: DetailMenuEntry[] = dayGroup<DetailMenuId>(inDay, pin.pinned, pin.enabled);
+  const out: DetailMenuEntry[] = dayGroup<DetailMenuId>(inDay, pin.pinned, pin.enabled, pin.dayOff);
   if (marks) out.push(...markGroup(marks));
   const status: DetailMenuEntry[] = [];
   if (recurring && !finished && task.archived_at) {
@@ -88,8 +93,8 @@ const asGroup = <T extends string>(xs: { id: T; label: string }[]): { id: T; lab
  * 打卡页一行的右键菜单（Rei 2026-11-02「打卡任务可以归档」；手机长按不出，Rei 2026-11-13）：查看详情 ｜ 加入 / 移出我的一天 ｜ 归档；
  * 归档了的：查看详情 ｜ 取消归档。
  */
-export function habitMenu(archived: boolean, inDay: boolean, pinned = false, pinEnabled = true): { id: HabitMenuId; label: string; separator?: boolean }[] {
+export function habitMenu(archived: boolean, inDay: boolean, pinned = false, pinEnabled = true, dayOff = false): { id: HabitMenuId; label: string; separator?: boolean }[] {
   if (archived) return [{ id: 'open', label: tr('查看详情') }, { id: 'unarchive', label: tr('取消归档'), separator: true }];
-  return [{ id: 'open', label: tr('查看详情') }, ...asGroup(dayGroup<HabitMenuId>(inDay, pinned, pinEnabled)), { id: 'archive', label: tr('归档'), separator: true }];
+  return [{ id: 'open', label: tr('查看详情') }, ...asGroup(dayGroup<HabitMenuId>(inDay, pinned, pinEnabled, dayOff)), { id: 'archive', label: tr('归档'), separator: true }];
 }
 
