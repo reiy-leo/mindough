@@ -14,7 +14,7 @@ import { dayItems } from './myday-items';
 
 async function setup() {
   const store = await Store.open(new MemoryAdapter(), { now: () => new Date(2026, 11, 13, 10) });
-  const work = store.insert('group', { name: '工作', icon: '💼', start_at: null, end_at: null, category_id: null, default_type_id: null });
+  const work = store.insert('group', { name: '工作', icon: '💼', start_at: null, end_at: null, category_id: null, default_type_id: null, my_day_auto: true });
   return { store, work };
 }
 

@@ -12,7 +12,7 @@ import { local } from './helpers';
 async function open(deviceId = 'dev1') {
   return Store.open(new MemoryAdapter(), { deviceId, now: () => local(2026, 12, 13, 10) });
 }
-const group = (store: Store, name: string) => store.insert('group', { name, icon: '📁', start_at: null, end_at: null, category_id: null, default_type_id: null });
+const group = (store: Store, name: string) => store.insert('group', { name, icon: '📁', start_at: null, end_at: null, category_id: null, default_type_id: null, my_day_auto: true });
 
 describe('scenarioIncludes 规则', () => {
   const s = { groups: ['g1'], categories: ['c1'], ungrouped: true };
