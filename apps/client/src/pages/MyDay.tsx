@@ -92,7 +92,7 @@ export function MyDayPage() {
         placeholder={tr('今天要做什么？按回车添加')}
         label={tr('添加任务到今天')}
         draftKey={draftKey('myday')}
-        create={(body) => createToday(store, body, today, { dateToday: settings.myDayDefaultToday })}
+        create={(body) => createToday(store, body, today, { dateToday: settings.myDayDateToday })}
         head={
           layout === 'mobile' ? (
             // 手机不放页内页头（Rei 2026-11-12 01:56）：今天的日期 + 农历放顶栏左边（09:39「顶部"我的一天"换成今天的日期（和PC端保持一致）」，

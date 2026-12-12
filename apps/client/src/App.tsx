@@ -762,10 +762,10 @@ export function Toasts() {
 }
 
 /** N 快速新建的默认值：项目页带上项目，「默认日期：今天」开着带上今天。打卡页、倒数日页的 N 和页头「新建」一样，直接建空任务进详情（lib/blank-task）。 */
-function newTaskDefaults(route: Route, store: Store, myDayDefaultToday: boolean, today: string) {
+function newTaskDefaults(route: Route, store: Store, myDayDateToday: boolean, today: string) {
   // 「默认日期：今天」（Rei 2026-11-09）：项目开着（group.default_date_today）、我的一天页设置里开着，日期填今天
   if (route.page === 'group') return { group_id: route.id, ...todayDefaults(store.get('group', route.id)?.default_date_today === true, today) };
-  if (route.page === 'myday') return todayDefaults(myDayDefaultToday, today);
+  if (route.page === 'myday') return todayDefaults(myDayDateToday, today);
   return {};
 }
 
@@ -869,12 +869,12 @@ export function App() {
       } else if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'n' && !typingKey(e) && !ui.paletteOpen && !ui.quickCreate) {
         e.preventDefault();
         if (route.page === 'checkin' || route.page === 'countdown') createBlankTask(store, ui.openEditor, route.page);
-        else ui.openQuickCreate(newTaskDefaults(route, store, settings.myDayDefaultToday, store.today()), { myDay: route.page === 'myday' });
+        else ui.openQuickCreate(newTaskDefaults(route, store, settings.myDayDateToday, store.today()), { myDay: route.page === 'myday' });
       }
     };
     window.addEventListener('keydown', on);
     return () => window.removeEventListener('keydown', on);
-  }, [ui, store, route, settingsInWindow, openSettings, settings.myDayDefaultToday]);
+  }, [ui, store, route, settingsInWindow, openSettings, settings.myDayDateToday]);
 
   const backlogCount = store.backlog(store.today()).length;
   const navBadge = (n: NavItem) => (n.key ? undefined : n.page === 'myday' ? todayCount : n.page === 'backlog' ? backlogCount : undefined);

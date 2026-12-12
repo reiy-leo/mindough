@@ -1900,7 +1900,7 @@ Rei 2026-11-10 08:27：「打卡页 去掉标题和下方统计信息。打卡�
 Rei 2026-11-10 08:30：「设置里新增「打卡」选项卡，里面一个开关「在打卡页顶部显示活动图」，开=打卡页顶部显示活动图，关=不显示，默认关。」
 
 - **设置项**：`lib/router.ts` `SETTINGS_SECTIONS` 在 `tasks` 和 `journal` 之间加 `checkin`；`pages/Settings.tsx` `SETTINGS_ITEMS` 加一项（Lucide `CalendarCheck2`，名字用 `trc('导航', '打卡')`，小字「打卡页顶部的活动图」），`CheckInSection` 一张卡一个开关。设置窗口、Web、手机共用这份列表，深链 `view/settings/checkin` 自动认。
-- **存哪**：`lib/settings.tsx` 新字段 `checkInsYearHeatmap`，默认 `false`，存 localStorage `mindough:settings`，不同步，和 `myDayDefaultToday` 一样。
+- **存哪**：`lib/settings.tsx` 新字段 `checkInsYearHeatmap`，默认 `false`，存 localStorage `mindough:settings`，不同步，和 `myDayDateToday` 一样。
 - **打卡页**：`view === 'today' && settings.checkInsYearHeatmap` 才渲染「过去一年」那张卡。
 - **行上的 activity 图标不动**：它是每张打卡自己的活动图（`habitHeatmapOpen`），和顶部总图不是一回事，不重复，没并进开关。
 - 文案 3 条，9 种语言（7 种待母语者看）。测试：deeplink 加 `#/settings/checkin`。

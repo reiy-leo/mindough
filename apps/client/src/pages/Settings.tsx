@@ -480,7 +480,7 @@ function DataSection() {
 
 /**
  * 我的一天（Rei 2026-11-01「我的一天中的建议，可以toggle on/off」）：「显示建议」开关，默认开，只存在这台设备上。
- * 「默认日期：今天」（Rei 2026-11-09）：我的一天里新建的任务日期填今天，默认关，也只存本机。
+ * 「默认日期：今天」（Rei 2026-11-09）：我的一天里新建的任务日期填今天，2026-12-13 起默认开，也只存本机。
  * 我的一天里建议那段标题右边「…」→「隐藏建议」关的也是它。
  */
 function MyDaySection() {
@@ -495,13 +495,13 @@ function MyDaySection() {
           </div>
           <Switch label={tr('显示建议')} isSelected={suggestionsOn(settings)} onChange={(v) => set('myDaySuggestions', v)} />
         </div>
-        {/* Rei 2026-11-09 03:49「添加"默认日期：今天" switch，on 则我的一天中新建任务自动添加目标日期今天」：默认关，只存本机 */}
+        {/* Rei 2026-11-09 03:49「添加"默认日期：今天" switch，on 则我的一天中新建任务自动添加目标日期今天」；2026-12-13 起默认开，只存本机 */}
         <div className="setting">
           <div className="setting-text">
             <div className="setting-name">{tr('默认日期：今天')}</div>
             <div className="setting-hint">{tr('在我的一天里新建的任务，日期自动填今天。只在这台设备上生效。')}</div>
           </div>
-          <Switch label={tr('默认日期：今天')} isSelected={settings.myDayDefaultToday} onChange={(v) => set('myDayDefaultToday', v)} />
+          <Switch label={tr('默认日期：今天')} isSelected={settings.myDayDateToday} onChange={(v) => set('myDayDateToday', v)} />
         </div>
       </div>
     </Section>
@@ -544,7 +544,7 @@ function NewTaskSection() {
 
 /**
  * 打卡（Rei 2026-11-10 08:30「设置里新增「打卡」选项卡，里面一个开关「在打卡页顶部显示活动图」」）：
- * 开 = 打卡页顶部显示「过去一年」的活动图，关 = 不显示；默认关，只存本机（同「默认日期：今天」）。
+ * 开 = 打卡页顶部显示「过去一年」的活动图，关 = 不显示；默认关，只存本机。
  */
 /** 列表里的说明要在 SettingsProvider 外也能算：先看 <html data-platform>（SettingsProvider 挂的，Tauri 下是 os 插件给的准值），没有再看 UA。 */
 function currentPlatform(): Platform {

@@ -53,10 +53,12 @@ export interface Settings {
    */
   myDaySuggestions: boolean;
   /**
-   * 我的一天新建的任务默认日期是今天（Rei 2026-11-09 03:49「设置 - 任务 - 我的一天中，添加"默认日期：今天" switch，on 则我的一天中新建任务自动添加目标日期今天」）：
-   * 默认关（Rei 没说，按以前的行为）。和「显示建议」「严格模式」一样只记在本机，不同步。管我的一天的添加框（lib/quick-add createToday）和我的一天页按 N（App newTaskDefaults）。
+   * 我的一天新建的任务默认日期是今天（Rei 2026-11-09 03:49「设置 - 任务 - 我的一天中，添加"默认日期：今天" switch，on 则我的一天中新建任务自动添加目标日期今天」）。
+   * 2026-12-13 00:13 Rei「我的一天中新建任务，目标日期自动是今天」：改成默认开。原来的键 myDayDefaultToday 默认关、谁都没开过，
+   * 换个键名 myDayDateToday，老设备上存着的 false 就不再算数，大家都从开着起步；开关还在，想关可以关。
+   * 和「显示建议」「严格模式」一样只记在本机，不同步。管我的一天的添加框（lib/quick-add createToday）和我的一天页按 N（App newTaskDefaults）。
    */
-  myDayDefaultToday: boolean;
+  myDayDateToday: boolean;
   /** 我的一天「已完成」那段展开着吗（Rei 2026-11-08 分两段）：默认展开，只记在本机。 */
   myDayDoneOpen: boolean;
   /**
@@ -117,7 +119,7 @@ export function normalizeColorLevel(v: unknown): ColorLevel {
   return v === 'plain' || v === 'vivid' ? v : 'standard';
 }
 
-const DEFAULTS: Settings = { skin: 'auto', theme: 'system', layout: 'auto', monthMarker: 'auto', taskChain: false, chineseLunar: false, holidays: true, calendarView: null, habitHeatmapOpen: [], projectViews: {}, dateDisplay: 'auto', myDaySuggestions: true, myDayDefaultToday: false, myDayDoneOpen: true, checkInsDoneOpen: true, checkInsYearHeatmap: false, strictMode: false, listViews: {}, colorLevel: 'standard', pinnedGroupStyle: 'list', pinnedLibraryStyle: 'list', categoryViewStyle: 'list', startPage: 'myday', toastPosition: 'bottom' };
+const DEFAULTS: Settings = { skin: 'auto', theme: 'system', layout: 'auto', monthMarker: 'auto', taskChain: false, chineseLunar: false, holidays: true, calendarView: null, habitHeatmapOpen: [], projectViews: {}, dateDisplay: 'auto', myDaySuggestions: true, myDayDateToday: true, myDayDoneOpen: true, checkInsDoneOpen: true, checkInsYearHeatmap: false, strictMode: false, listViews: {}, colorLevel: 'standard', pinnedGroupStyle: 'list', pinnedLibraryStyle: 'list', categoryViewStyle: 'list', startPage: 'myday', toastPosition: 'bottom' };
 const KEY = 'mindough:settings';
 
 /** 不经 React 读本机设置（迁移老设置用，如 lib/calendar-view）。 */
