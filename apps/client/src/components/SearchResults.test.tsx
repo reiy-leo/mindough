@@ -13,6 +13,7 @@ const store = vi.hoisted(() => ({
   get: (_kind: string, id: string) => tasks.get(id),
   isPinned: () => false,
   isInMyDay: () => false,
+  myDayOff: () => false,
 }));
 vi.mock('../store/StoreProvider', () => ({ useStore: () => store }));
 vi.mock('../lib/ui', () => ({ useUi: () => ({}) }));
