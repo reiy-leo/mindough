@@ -484,7 +484,11 @@ export interface MyDayEntry extends BaseRow {
   added_at: Timestamp;
 }
 
-export type CheckInKind = 'start' | 'pause' | 'resume' | 'stop' | 'add';
+/**
+ * skip：跳过这一次（Rei 2026-12-13「打卡重复任务可以跳过这次打卡」）。amount 恒为 0，不算进度；
+ * 这个周期算跳过、不算漏打，规则见 checkin.ts periodSkipped。老客户端不认它：进度折叠本来就只看别的几种，当没这条。
+ */
+export type CheckInKind = 'start' | 'pause' | 'resume' | 'stop' | 'add' | 'skip';
 
 /** 打卡事件：只追加，不修改；进度一律由事件折叠得出。 */
 export interface CheckIn extends BaseRow {

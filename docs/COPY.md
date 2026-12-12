@@ -31,6 +31,7 @@
 | 点一下手动输入 | 编辑数值 / 修改进度 | 计数的当前数字（列表行、详情进度弹层）。点了变成输入框，占位「总数或 +量」，读屏名「输入总数，或 +330 这样加上」：输「1200」直接改成总数，输「+330」「-100」是加减这么多；回车或点别处生效，Esc 取消 |
 | 加了 250 mL / 改成了 1200 mL / 减了 100 mL | 已增加 / 进度已更新 | 计数加量后的提示，带「撤销」；单位空时写「加了 1 次」。重复任务这次加够了，写「今天的打卡完成了 🎉」；只做一次的任务加够了，走「已完成「X」」的提示，「撤销」撤的是这次加量 |
 | 撤销上一次 | 回退 / 删除记录 | 计数详情底栏左边和进度弹层里（Lucide undo-2）；撤这个周期最后一次加量，撤完提示「撤销了 +250 mL」；这个周期没加过就不显示 |
+| 跳过这次 / 撤销跳过 | 略过 / 免打卡 / 请假 | 打卡详情「…」菜单、打卡页一行的右键菜单（Lucide skip-forward / undo-2）；跳过的是当前这一次（每天打的就是今天）。跳过后提示「已跳过这次」带「撤销」，撤销跳过后提示「已撤销跳过」。打卡页最下面一节叫「已跳过」，小字「不算完成，也不算漏打」；行里和详情进度旁写「已跳过这次」；活动图那天悬停「{date}：跳过」 |
 | 倒数日 | — | 完成方式 countdown：等到某一天，如考试、纪念日；显示「还有 N 天」「就是今天」「已过 N 天」 |
 | 怎么算完成 | 完成方式（新建面板里） | 新建面板的小标题；详情里（「+」菜单、胶囊读屏名）仍叫「完成方式」 |
 | 多久一次 | 重复（新建面板里） | 新建面板的小标题；详情里（「+」菜单、胶囊读屏名）叫「重复」 |
@@ -271,6 +272,7 @@
 | 可开始 / 还不能开始 / 还在等 N 件事 | Ready / Not ready yet / Waiting on N tasks | |
 | 完成 / 关闭（状态） | Completed / Closed | 按钮「完成」是 Done，「关闭」是 Close |
 | 勾选完成 / 计时 / 计数 / 倒数日 | Checkbox / Timer / Count / Countdown | |
+| 跳过这次 / 撤销跳过 / 已跳过 | Skip this time / Undo skip / Skipped | 打卡；提示 Skipped this time / Skip undone |
 | 每次加 / 快捷按钮 / 撤销上一次 | Add / Quick buttons / Undo Last | 计数（Rei 2026-10-26）；提示 Added 250 mL / Set to 1200 mL，读屏 Click to type a number |
 | 只做一次 / 定期打卡 | Once / Repeating | |
 | 只这一次 / 循环倒数 | Just this once / Repeat countdown | 倒数日的重复（2026-11-12）；说明 After the day passes, it moves to the next one. Each past one stays as its own countdown, linked before it. |

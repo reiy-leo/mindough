@@ -15,7 +15,19 @@ import { dataLabel, tr } from './i18n';
 
 export type MarkMenuId = 'star' | 'urgent' | 'important';
 
-export type DetailMenuId = 'myday' | 'pin' | 'unpin' | MarkMenuId | 'done' | 'close' | 'reopen' | 'archive' | 'unarchive' | 'delete';
+export type DetailMenuId = 'myday' | 'pin' | 'unpin' | MarkMenuId | 'skip' | 'unskip' | 'done' | 'close' | 'reopen' | 'archive' | 'unarchive' | 'delete';
+
+/**
+ * 跳过这一次（Rei 2026-12-13「打卡重复任务可以跳过这次打卡」）：能跳过给「跳过这次」，跳过了给「撤销跳过」，
+ * 达标了、计时在走、不是打卡都不给（null）。排在状态那组最前面，和「不再打卡」「归档」一组。
+ */
+export type SkipMenuState = 'skip' | 'unskip' | null;
+
+function skipEntry<T extends string>(skip: SkipMenuState): { id: T; label: string }[] {
+  if (skip === 'skip') return [{ id: 'skip' as T, label: tr('跳过这次') }];
+  if (skip === 'unskip') return [{ id: 'unskip' as T, label: tr('撤销跳过') }];
+  return [];
+}
 
 export interface DetailMenuEntry {
   id: DetailMenuId;
@@ -60,6 +72,7 @@ export function detailMenu(
   inDay: boolean,
   pin: { pinned: boolean; enabled: boolean; dayOff?: boolean } = { pinned: !!task.pinned_at, enabled: true },
   marks?: MarkState,
+  skip: SkipMenuState = null,
 ): DetailMenuEntry[] {
   const finished = isFinished(task.status);
   // 重复的倒数日（Rei 2026-11-12）不是打卡：还是「关闭」，没有归档
@@ -75,6 +88,7 @@ export function detailMenu(
   else {
     // 勾选完成的任务底部本来就有「完成」，这里不重复
     if (!recurring && task.completion_mode !== 'once') status.push({ id: 'done', label: tr('直接标为完成') });
+    if (recurring) status.push(...skipEntry<DetailMenuId>(skip));
     status.push({ id: 'close', label: recurring ? tr('不再打卡') : tr('关闭') });
     if (recurring) status.push({ id: 'archive', label: tr('归档') });
   }
@@ -84,17 +98,17 @@ export function detailMenu(
 }
 
 
-export type HabitMenuId = 'open' | 'myday' | 'pin' | 'unpin' | 'archive' | 'unarchive';
+export type HabitMenuId = 'open' | 'myday' | 'pin' | 'unpin' | 'skip' | 'unskip' | 'archive' | 'unarchive';
 
 /** 一组菜单项，第一项前画分隔线。 */
 const asGroup = <T extends string>(xs: { id: T; label: string }[]): { id: T; label: string; separator?: boolean }[] => xs.map((x, i) => (i === 0 ? { ...x, separator: true } : x));
 
 /**
- * 打卡页一行的右键菜单（Rei 2026-11-02「打卡任务可以归档」；手机长按不出，Rei 2026-11-13）：查看详情 ｜ 加入 / 移出我的一天 ｜ 归档；
- * 归档了的：查看详情 ｜ 取消归档。
+ * 打卡页一行的右键菜单（Rei 2026-11-02「打卡任务可以归档」；手机长按不出，Rei 2026-11-13）：查看详情 ｜ 加入 / 移出我的一天 ｜ 跳过这次 · 归档；
+ * 归档了的：查看详情 ｜ 取消归档。跳过这次 / 撤销跳过（Rei 2026-12-13）见 SkipMenuState。
  */
-export function habitMenu(archived: boolean, inDay: boolean, pinned = false, pinEnabled = true, dayOff = false): { id: HabitMenuId; label: string; separator?: boolean }[] {
+export function habitMenu(archived: boolean, inDay: boolean, pinned = false, pinEnabled = true, dayOff = false, skip: SkipMenuState = null): { id: HabitMenuId; label: string; separator?: boolean }[] {
   if (archived) return [{ id: 'open', label: tr('查看详情') }, { id: 'unarchive', label: tr('取消归档'), separator: true }];
-  return [{ id: 'open', label: tr('查看详情') }, ...asGroup(dayGroup<HabitMenuId>(inDay, pinned, pinEnabled, dayOff)), { id: 'archive', label: tr('归档'), separator: true }];
+  return [{ id: 'open', label: tr('查看详情') }, ...asGroup(dayGroup<HabitMenuId>(inDay, pinned, pinEnabled, dayOff)), ...asGroup([...skipEntry<HabitMenuId>(skip), { id: 'archive' as HabitMenuId, label: tr('归档') }])];
 }
 

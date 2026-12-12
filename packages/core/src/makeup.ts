@@ -9,7 +9,7 @@
  * - 统计照常把补完的节点算达成（metPeriods 不变），活动图上把「补的」和「当天打的」分开画（isMadeUpPeriod）。
  */
 import { dayOf } from './day-start';
-import { computeProgress, type ProgressTask } from './checkin';
+import { computeProgress, periodSkipped, type ProgressTask } from './checkin';
 import { parseRecurrence, periodStart, type Recurrence } from './recurrence';
 import { isFinished, type CheckIn, type DateKey, type MyDayEntry, type Task } from './types';
 
@@ -52,6 +52,8 @@ export function makeupState(task: MakeupTask, events: readonly CheckIn[], today:
   if (!node || node >= today) return null;
   if (node < dayOf(task.created_at)) return null;
   const evs = events.filter((e) => !e.deleted && e.task_id === task.id && e.period_key === node);
+  // 这个节点跳过了（Rei 2026-12-13）：不算漏打，不用补，也不再待在我的一天里
+  if (periodSkipped(task, evs, now)) return null;
   return { node, met: computeProgress(task, evs, now).met, events: evs };
 }
 

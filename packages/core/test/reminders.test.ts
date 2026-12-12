@@ -73,6 +73,14 @@ describe('接下来的提醒', () => {
     expect(done.map((x) => x.date)).toEqual(['2026-10-17']);
   });
 
+  it('定期打卡：这一次跳过了的不提醒（Rei 2026-12-13）；跳过之后又打了一点，跳过作废，照常提醒', () => {
+    const daily = mkTask('water', { completion_mode: 'count', target_value: 2, recurrence: formatRecurrence({ kind: 'daily' }), remind_time: '21:00' });
+    const skip = ci('water', '2026-10-16', 'skip', new Date(Date.UTC(2026, 9, 16, 0)));
+    expect(upcomingReminders([daily], [skip], { now, timeZone: SH }).map((x) => x.date)).toEqual(['2026-10-17']);
+    const after = ci('water', '2026-10-16', 'add', new Date(Date.UTC(2026, 9, 16, 0, 30)), 1);
+    expect(upcomingReminders([daily], [skip, after], { now, timeZone: SH }).map((x) => x.date)).toEqual(['2026-10-16', '2026-10-17']);
+  });
+
   it('每周几：不是那天不提醒；建任务之前的日子不提醒', () => {
     // 2026-10-16 周五，2026-10-17 周六
     const t = mkTask('run', { recurrence: formatRecurrence({ kind: 'weekly', weekdays: [6] }), remind_time: '07:00', created_at: '2026-10-01T00:00:00Z' });

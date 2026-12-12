@@ -690,7 +690,7 @@ export function planImport(store: Store, input: readonly ArchiveFile[], opts: Im
     for (const r of rowsOf('_meta/checkins.json', (r) => isId(r.task_id) && typeof r.period_key === 'string' && typeof r.kind === 'string')) {
       const c = r as unknown as CheckIn;
       if (!archiveTasks.has(c.task_id)) continue;
-      if (!(['start', 'pause', 'resume', 'stop', 'add'] as const).includes(c.kind)) continue;
+      if (!(['start', 'pause', 'resume', 'stop', 'add', 'skip'] as const).includes(c.kind)) continue;
       add('extra', 'check_in', '_meta/checkins.json', c.id, fresh<Omit<CheckIn, 'updated_at' | 'deleted'>>({ id: c.id, task_id: c.task_id, period_key: c.period_key, kind: c.kind, amount: num(c.amount) ?? 0, at: iso(c.at) ?? now.toISOString() }));
     }
   }

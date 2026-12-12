@@ -1838,6 +1838,17 @@ Rei 2026-11-09 01:52（替代 01:12 的日历补打方案）。
 - **界面**：`components/MakeupButton.tsx`（Lucide `History`，TipButton，在我的一天里时 aria-pressed、强调色），放在 TaskRow 打卡控件前、打卡页行、详情进度面板右侧；严格模式（本机设置 strictMode）不渲染。打卡页「按今天」加一节「可以补打」（今天不用打、能补的）。
 - **测试**：`packages/core/test/makeup.test.ts` 8 项。
 
+### 打卡跳过这一次 ✅
+Rei 的原话：「打卡重复任务可以跳过这次打卡」。
+
+- **数据**：不加表、不加列、不迁移。`check_in` 追加一条 `kind = 'skip'`、`amount = 0` 的事件，周期键和别的打卡一样（`periodKeyForTask`，当前这一次）；「撤销跳过」给它打墓碑。照旧只追加、行级 LWW，Worker 只存整行 JSON，不用改也没部署。老客户端的进度折叠只认 start / pause / resume / stop / add，遇到 skip 当没这条，不崩：它们看到的是这一次没打。
+- **算不算跳过**（core `checkin.ts periodSkipped`）：有活的 skip、它后面没有别的活事件、这一次没达标。跳过后又打卡，跳过自动作废；把那次打卡撤销了，跳过又算数。`canSkipPeriod`：打卡、没结束、没归档、周期不早于创建日、没达标、没跳过、计时没在走。
+- **统计**：`computeStreak` 多一个 `skipped` 集合，跳过的周期不算达标也不断（数的时候跳过它）；`taskStreak` 自动带上。`RatioIndex.skipped(taskId, date)` 给打卡行活动图画 `.heat-cell.is-skipped`（空格上一个灰色细线叉，两道 45° 渐变，只用 `--text-2`，亮暗、素净档一样），`dayRatio` 不把跳过的算进当天要打的。提醒（`upcomingReminders`）跳过的那次不提醒。
+- **我的一天**：core `isSkippedOn` / `withoutSkipped`，`lib/myday-items.ts` 的 `dayItems` 最后过一遍：虚拟行、真行、置顶的、补打卡的都去掉；`Store.isInMyDay` 为 false；不进建议，项目也不自动加。自己点「加入我的一天」= 不跳过了（`addToMyDay` 先 `unskipCheckIn`）。补打卡：跳过上一个节点后 `makeupState` 为 null，按钮和虚拟行都没了。
+- **Store**：`isCheckInSkipped`、`canSkipCheckIn`、`skipCheckIn`（返回事件，提示里的撤销用 `undoCheckIn(event.id)`）、`unskipCheckIn`。
+- **界面**：详情「…」菜单状态组第一项「跳过这次 / 撤销跳过」，打卡页右键菜单和「归档」一组（`task-menu.ts` 的 `SkipMenuState`）；严格模式锁着不给。打卡页「按今天」最下面一节「已跳过」；行第二行一个 skip-forward 小图标；详情进度旁「已跳过这次」。我的一天的打卡行不加入口：任务列表没有右键菜单、手机长按也不出菜单，从详情跳过。
+- **测试**：core `checkin-skip.test.ts` 17 项，`reminders.test.ts`、`archive.test.ts` 各加一处；client `task-menu.test.ts`、`myday-items.test.ts` 各加一组。
+
 ### 打卡 / 倒数日页头：新建只放图标，打卡页加「显示哪些打卡」下拉 ✅（2026-11-09）
 Rei 2026-11-09 01:59。
 

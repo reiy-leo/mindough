@@ -2016,6 +2016,13 @@ export const MESSAGES: Record<string, MessageValue> = {
   "这条评论的操作": "Aktionen für den Kommentar",
   "删了一条评论": "Kommentar gelöscht",
   "删除这条评论？": "Diesen Kommentar löschen?",
+  "跳过这次": "Diesmal überspringen",
+  "撤销跳过": "Überspringen rückgängig",
+  "已跳过这次": "Diesmal übersprungen",
+  "已撤销跳过": "Überspringen rückgängig gemacht",
+  "已跳过": "Übersprungen",
+  "不算完成，也不算漏打": "Weder erledigt noch verpasst",
+  "{date}：跳过": "{date}: übersprungen",
 };
 
 export const DATA: Record<string, string> = {

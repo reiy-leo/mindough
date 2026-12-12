@@ -37,6 +37,7 @@ export function Heatmap({
   fit,
   id,
   madeUp,
+  skipped,
 }: {
   end: DateKey;
   weeks?: number;
@@ -50,6 +51,8 @@ export function Heatmap({
   id?: string;
   /** 这天的打卡是补的（Rei 2026-11-09 01:52 补打卡）：画成空心格。 */
   madeUp?: (d: DateKey) => boolean;
+  /** 这天的打卡跳过了（Rei 2026-12-13）：格子画一个灰色的叉，悬停「跳过」。 */
+  skipped?: (d: DateKey) => boolean;
 }) {
   const { settings, layout } = useSettings();
   const box = useRef<HTMLDivElement>(null);
@@ -91,6 +94,8 @@ export function Heatmap({
   const text = (d: DateKey, r: number | null) =>
     describe
       ? describe(d, r)
+      : r !== null && skipped?.(d)
+        ? tr("{date}：跳过", { date: formatDateZh(d) })
       : r !== null && madeUp?.(d)
         ? tr("{date}：补打完成", { date: formatDateZh(d) })
         : r === null
@@ -151,7 +156,7 @@ export function Heatmap({
                   <span
                     key={cell.date}
                     role="gridcell"
-                    className={`heat-cell lv-${cell.level}${cell.future ? " is-future" : ""}${cell.ratio === null ? " is-free" : ""}${cell.date === end ? " is-today" : ""}${!cell.future && madeUp?.(cell.date) ? " is-madeup" : ""}`}
+                    className={`heat-cell lv-${cell.level}${cell.future ? " is-future" : ""}${cell.ratio === null ? " is-free" : ""}${cell.date === end ? " is-today" : ""}${!cell.future && madeUp?.(cell.date) ? " is-madeup" : ""}${!cell.future && cell.ratio !== null && skipped?.(cell.date) ? " is-skipped" : ""}`}
                     style={{ gridColumn: c + 1, gridRow: r + 1 }}
                     title={
                       cell.future ? undefined : text(cell.date, cell.ratio)

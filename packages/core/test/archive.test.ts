@@ -52,6 +52,8 @@ async function richStore() {
   s.addToMyDay(a.id, '2026-10-16');
   s.checkIn(c.id, 'add', 1, '2026-10-16');
   s.checkIn(c.id, 'add', 2, '2026-10-16');
+  // 跳过一次（Rei 2026-12-13）：导出导入都带上 kind = skip 的事件
+  if (!s.skipCheckIn(c.id, '2026-10-19')) throw new Error('skip failed');
   const item = s.createLibraryItem(BUILTIN_TYPE_IDS.movie, { name: '星际穿越', image: asset.id, fields: { year: 2014, imdb: 'tt0816692', links: [{ url: 'https://example.com/x' }] }, note_md: '好看' });
   s.createTask({ type_id: BUILTIN_TYPE_IDS.movie, library_item_id: item.id, type_data: { progress: { season: 1, episode: 3 } }, body_md: '' });
   s.closeTask(b.id);

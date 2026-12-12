@@ -75,3 +75,21 @@ describe('我的一天的清单带上置顶的任务', () => {
     expect(new Set(ids(store))).toEqual(new Set([auto.id, habit.id, manual.id, pinned.id]));
   });
 });
+
+describe('跳过这一次（Rei 2026-12-13）', () => {
+  it('今天要打的、置顶的打卡跳过后都不在清单里；小组件也不算；撤销回来；第二天照常', async () => {
+    const { store, advance } = await setup();
+    const a = store.createTask({ body_md: '跑步', completion_mode: 'count', target_value: 2, recurrence: 'FREQ=DAILY' });
+    const b = store.createTask({ body_md: '喝水', completion_mode: 'count', target_value: 2, recurrence: 'FREQ=DAILY' });
+    store.pinTask(b.id);
+    expect(ids(store).sort()).toEqual([a.id, b.id].sort());
+    const e = store.skipCheckIn(a.id)!;
+    store.skipCheckIn(b.id);
+    expect(ids(store)).toEqual([]);
+    expect(buildWidgetSnapshot(store).myDay).toEqual([]);
+    store.undoCheckIn(e.id);
+    expect(ids(store)).toEqual([a.id]);
+    advance(DAY);
+    expect(ids(store).sort()).toEqual([a.id, b.id].sort());
+  });
+});

@@ -96,6 +96,21 @@ export function archiveHabit(store: Store, ui: Ui, taskId: string, archived: boo
   }
 }
 
+/**
+ * 跳过这一次（Rei 2026-12-13「打卡重复任务可以跳过这次打卡」）：这一次不算完成也不算漏打，从我的一天消失，下一次照常。
+ * 提示「已跳过这次」带撤销（6 秒）；撤销就是给那条 skip 事件打墓碑。不能跳过（达标了、计时在走…）时什么都不做。
+ */
+export function skipHabit(store: Store, ui: Ui, taskId: string, date: string = store.today()) {
+  const e = store.skipCheckIn(taskId, date);
+  if (!e) return;
+  ui.toast({ message: tr('已跳过这次'), actions: [{ label: tr('撤销'), onPress: () => store.undoCheckIn(e.id) }] });
+}
+
+/** 撤销跳过：这一次回到没打的样子，回到我的一天。 */
+export function unskipHabit(store: Store, ui: Ui, taskId: string, date: string = store.today()) {
+  if (store.unskipCheckIn(taskId, date)) ui.toast({ message: tr('已撤销跳过') });
+}
+
 /** 改状态：结束态走解锁提示，其余直接改。 */
 export function changeStatus(store: Store, ui: Ui, taskId: string, status: TaskStatus) {
   const t = store.get('task', taskId);

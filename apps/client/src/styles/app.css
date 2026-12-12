@@ -4840,6 +4840,23 @@ html[data-layout='mobile'] .project-archived-banner .btn {
   background: color-mix(in srgb, var(--hc) 12%, transparent);
   box-shadow: inset 0 0 0 1.5px var(--hc);
 }
+/* 跳过这一次（Rei 2026-12-13 00:39「跳过打卡的那次在活动图中用叉表示」）：跳过的那天在空格上画一个灰色细线叉，
+   和没打（空格）、补打（空心格）分得开；只用灰（--text-2），亮暗、素净档都看得清；不用 color-mix */
+.heat-cell.is-skipped {
+  --x-line: var(--text-2);
+  background:
+    linear-gradient(45deg, transparent calc(50% - 0.75px), var(--x-line) calc(50% - 0.75px), var(--x-line) calc(50% + 0.75px), transparent calc(50% + 0.75px)),
+    linear-gradient(-45deg, transparent calc(50% - 0.75px), var(--x-line) calc(50% - 0.75px), var(--x-line) calc(50% + 0.75px), transparent calc(50% + 0.75px)),
+    var(--heat-empty);
+}
+.habit-meta .habit-skipped,
+.progress-sub .progress-skipped {
+  color: var(--text-3);
+}
+.habit-meta .habit-skipped {
+  display: inline-flex;
+  align-items: center;
+}
 .makeup-btn {
   flex: none;
 }

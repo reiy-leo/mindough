@@ -4,7 +4,7 @@
  */
 import { dayOf, logicalToday } from './day-start';
 import { diffDays } from './dates';
-import { ONCE_PERIOD, isDueOn, parseRecurrence, periodKeyFor, computeStreak, type Recurrence, type Streak } from './recurrence';
+import { ONCE_PERIOD, isDueOn, parseRecurrence, periodKeyFor, periodStart, computeStreak, type Recurrence, type Streak } from './recurrence';
 import { isFinished, type CheckIn, type CheckInKind, type CompletionMode, type DateKey, type Task } from './types';
 
 import { tr } from './i18n';
@@ -187,6 +187,54 @@ export function progressOn(task: ProgressTask, allEvents: readonly CheckIn[], da
   return computeProgress(task, allEvents.filter((e) => !e.deleted && e.period_key === key), now);
 }
 
+/**
+ * 跳过这一次（Rei 2026-12-13「打卡重复任务可以跳过这次打卡」）：这个周期不算完成，也不算漏打。
+ * 存法：check_in 追加一条 kind = 'skip'、amount = 0 的事件（只追加，和别的打卡事件一样同步）；「撤销跳过」给它打墓碑。
+ * 算不算跳过（periodSkipped）：
+ * - 有一条活的 skip；
+ * - 它之后没有别的活事件（跳过以后又打了卡，跳过自动作废；把那次打卡撤销了，跳过又算数）；
+ * - 这个周期没达标（达标了就是完成，跳过不算）。
+ * 先后按 at 比，同一时刻比 id（UUIDv7 本来就按时间排）。
+ */
+export function periodSkipped(task: ProgressTask, periodEvents: readonly CheckIn[], now: Date): boolean {
+  const live = periodEvents.filter((e) => !e.deleted).sort(byTime);
+  let lastSkip = -1;
+  live.forEach((e, i) => {
+    if (e.kind === 'skip') lastSkip = i;
+  });
+  if (lastSkip < 0) return false;
+  if (live.slice(lastSkip + 1).some((e) => e.kind !== 'skip')) return false;
+  return !computeProgress(task, live, now).met;
+}
+
+/** 跳过的周期集合（周期键）。 */
+export function skippedPeriods(task: ProgressTask, allEvents: readonly CheckIn[], now: Date): Set<string> {
+  const out = new Set<string>();
+  for (const [k, evs] of groupByPeriod(allEvents)) if (evs.some((e) => e.kind === 'skip') && periodSkipped(task, evs, now)) out.add(k);
+  return out;
+}
+
+/**
+ * 能不能跳过 date 所在的这一次：重复打卡（不是倒数日）、没结束、没归档、这个周期已经开始（不早于创建那天）、
+ * 还没达标、还没跳过、计时没在走（先结束或暂停再说）。
+ */
+export function canSkipPeriod(
+  task: ProgressTask & Pick<Task, 'deleted' | 'status' | 'archived_at' | 'created_at'>,
+  allEvents: readonly CheckIn[],
+  date: DateKey,
+  now: Date,
+): boolean {
+  if (task.deleted || isFinished(task.status) || task.archived_at) return false;
+  const r = habitRule(task);
+  if (!r) return false;
+  const key = periodStart(r, date);
+  if (!key || key < dayOf(task.created_at)) return false;
+  const evs = allEvents.filter((e) => !e.deleted && e.period_key === key);
+  const p = computeProgress(task, evs, now);
+  if (p.met || p.running) return false;
+  return !periodSkipped(task, evs, now);
+}
+
 /** 达标的周期集合。 */
 export function metPeriods(task: ProgressTask, allEvents: readonly CheckIn[], now: Date): Set<string> {
   const out = new Set<string>();
@@ -200,7 +248,7 @@ export function taskStreak(task: StreakTask, events: readonly CheckIn[], now: Da
   const r = habitRule(task);
   if (!r) return null;
   const since = dayOf(task.created_at);
-  return computeStreak(r, metPeriods(task, events, now), logicalToday(now), since);
+  return computeStreak(r, metPeriods(task, events, now), logicalToday(now), since, skippedPeriods(task, events, now));
 }
 
 /**
@@ -260,6 +308,8 @@ export interface RatioIndex {
   dayRatio(date: DateKey): number | null;
   /** 这个节点是补打卡补完的吗（Rei 2026-11-09 01:52，活动图画空心格；见 makeup.ts isMadeUpPeriod）。 */
   madeUp(taskId: string, date: DateKey): boolean;
+  /** 这个节点跳过了吗（Rei 2026-12-13，活动图那格画灰色的叉；dayRatio 不把它算进当天要打的数）。 */
+  skipped(taskId: string, date: DateKey): boolean;
 }
 
 export function buildRatioIndex(tasks: readonly Task[], checkIns: readonly CheckIn[], now: Date): RatioIndex {
@@ -298,12 +348,19 @@ export function buildRatioIndex(tasks: readonly Task[], checkIns: readonly Check
     cache.set(key, v);
     return v;
   };
+  const skipped = (taskId: string, date: DateKey): boolean => {
+    const p = parsed.get(taskId);
+    if (!p?.rule || taskRatio(taskId, date) === null) return false;
+    const evs = byTask.get(taskId)?.get(date);
+    return !!evs?.some((e) => e.kind === 'skip') && periodSkipped(p.task, evs, now);
+  };
   const dayRatio = (date: DateKey): number | null => {
     let due = 0;
     let sum = 0;
     for (const id of parsed.keys()) {
       const r = taskRatio(id, date);
-      if (r === null) continue;
+      // 跳过的不算当天要打的（Rei 2026-12-13：不算完成也不算漏打）
+      if (r === null || skipped(id, date)) continue;
       due++;
       sum += Math.min(1, r);
     }
@@ -314,5 +371,5 @@ export function buildRatioIndex(tasks: readonly Task[], checkIns: readonly Check
     if (!p?.rule || taskRatio(taskId, date) === null) return false;
     return isMadeUpPeriod(p.task, byTask.get(taskId)?.get(date) ?? [], date, now);
   };
-  return { taskRatio, dayRatio, madeUp };
+  return { taskRatio, dayRatio, madeUp, skipped };
 }

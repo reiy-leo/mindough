@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detailMenu } from './task-menu';
+import { detailMenu, habitMenu } from './task-menu';
 
 const ids = (m: ReturnType<typeof detailMenu>) => m.map((e) => (e.separator ? `|${e.id}` : e.id)).join(' ');
 
@@ -103,5 +103,27 @@ describe('项目关了「出现在我的一天」（Rei 2026-12-11）', () => {
     const { habitMenu } = await import('./task-menu');
     expect(line(habitMenu(false, false, false, true, true))).toBe('open |pin |archive');
     expect(line(habitMenu(false, false, false, false, true))).toBe('open |archive');
+  });
+});
+
+describe('跳过这次（Rei 2026-12-13）', () => {
+  const habit = { status: '待办' as const, recurrence: 'FREQ=DAILY', completion_mode: 'count' as const };
+  const line = (m: { id: string; separator?: boolean }[]) => m.map((e) => (e.separator ? `|${e.id}` : e.id)).join(' ');
+  it('详情菜单：能跳过放在状态组最前面，跳过了换「撤销跳过」，null 不给', () => {
+    expect(line(detailMenu(habit, false, undefined, undefined, 'skip'))).toBe('myday pin |skip close archive |delete');
+    const m = detailMenu(habit, false, undefined, undefined, 'unskip');
+    expect(line(m)).toBe('myday pin |unskip close archive |delete');
+    expect(m.find((e) => e.id === 'unskip')!.label).toBe('撤销跳过');
+    expect(line(detailMenu(habit, false))).toBe('myday pin |close archive |delete');
+  });
+  it('详情菜单：不是打卡、结束了、归档了都不给', () => {
+    expect(line(detailMenu({ status: '待办', recurrence: null, completion_mode: 'once' }, false, undefined, undefined, 'skip'))).not.toContain('skip');
+    expect(line(detailMenu({ ...habit, status: '关闭' }, false, undefined, undefined, 'skip'))).not.toContain('skip');
+    expect(line(detailMenu({ ...habit, archived_at: '2026-11-01' } as never, false, undefined, undefined, 'skip'))).not.toContain('skip');
+  });
+  it('打卡页右键：跳过这次和归档一组', () => {
+    expect(line(habitMenu(false, true, false, true, false, 'skip'))).toBe('open |myday pin |skip archive');
+    expect(line(habitMenu(false, false, false, true, false, 'unskip'))).toBe('open |myday pin |unskip archive');
+    expect(line(habitMenu(true, false, false, true, false, 'skip'))).toBe('open |unarchive');
   });
 });

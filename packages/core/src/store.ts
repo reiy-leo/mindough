@@ -14,7 +14,7 @@ import { taskToday } from './timezone';
 import { makeupNode as makeupNodeOf } from './makeup';
 import { countdownRecordDepId, countdownRecordId, bodyFirstLine, fillCountdownTarget, isAutoRecordDoneAt, isCountdownRecordEdge, normalizeCountdownRepeat, planCountdownRoll, recordDoneAt } from './countdown-repeat';
 import { CycleError, assertCanAddEdge, deriveAll, findCycleEdges, unlockedSuccessors, type DerivedStatus, type Edge } from './dag';
-import { capCheckIn, CheckInMetError, computeProgress, habitRule, isHabit, periodKeyForTask, type Progress } from './checkin';
+import { canSkipPeriod, capCheckIn, CheckInMetError, computeProgress, habitRule, isHabit, periodKeyForTask, periodSkipped, type Progress } from './checkin';
 import { periodKeyFor } from './recurrence';
 import { addDays } from './dates';
 import { MAX_ARCHIVES_PER_NODE, archiveBody, checkInArchiveDepId, checkInArchiveId, restoreCheckInBody, splitCheckInBody } from './checkin-archive';
@@ -2690,6 +2690,8 @@ export class Store {
    * 手动加时已经有一条系统加的行：改成手动的（Rei 2026-11-22）——项目关了开关、藏起来的那条翻出来排最上面，看得见的那条位置不动。
    */
   addToMyDay(taskId: string, date: string = this.today(), opts: { auto?: boolean } = {}): TableMap['my_day'] {
+    // 这一次跳过了的打卡（Rei 2026-12-13）：自己放回我的一天 = 不跳过了
+    if (!opts.auto && this.isCheckInSkipped(taskId, date)) this.unskipCheckIn(taskId, date);
     const existing = this.list('my_day').find((e) => e.task_id === taskId && e.date === date);
     if (existing) {
       if (opts.auto || !isAutoEntry(existing)) return existing;
@@ -2789,6 +2791,8 @@ export class Store {
     // 项目关了「出现在我的一天」：一律不算（Rei 2026-12-11）
     const own = this.tables.task.get(taskId);
     if (own && !own.deleted && this.inMutedGroup(own)) return false;
+    // 这一次跳过了的打卡不在我的一天（Rei 2026-12-13，myday.ts withoutSkipped）
+    if (this.isCheckInSkipped(taskId, date)) return false;
     if (this.list('my_day').some((e) => e.task_id === taskId && e.date === date && !this.isMutedEntry(e))) return true;
     // 今天要打的打卡是虚拟行（Rei 2026-11-09，myday.ts checkInDayItems）：没移出过就算在
     const t = this.get('task', taskId);
@@ -3155,6 +3159,46 @@ export class Store {
     // 打卡退回没达标：刚生成、没动过的正文存档撤回（Rei 2026-11-13，见 retractCheckInArchive）
     if (isHabit(task) && wasMet && !progress.met) this.retractCheckInArchive(task.id, e.period_key);
     return progress;
+  }
+
+  // ───────────── 跳过这一次 ─────────────
+
+  /** 打卡 date 所在的这一次跳过了吗（Rei 2026-12-13，规则见 checkin.ts periodSkipped）。不是打卡就是 false。 */
+  isCheckInSkipped(taskId: string, date: string = this.today()): boolean {
+    const t = this.tables.task.get(taskId);
+    if (!t || t.deleted || !isHabit(t)) return false;
+    const key = periodKeyForTask(t, date);
+    const evs = this.checkInsOf(taskId).filter((c) => c.period_key === key);
+    return evs.some((c) => c.kind === 'skip') && periodSkipped(t, evs, this.now());
+  }
+
+  /** 能跳过 date 所在的这一次吗（checkin.ts canSkipPeriod：打卡、没结束、没归档、没达标、没跳过、计时没在走）。 */
+  canSkipCheckIn(taskId: string, date: string = this.today()): boolean {
+    const t = this.tables.task.get(taskId);
+    return !!t && canSkipPeriod(t, this.checkInsOf(taskId), date, this.now());
+  }
+
+  /**
+   * 跳过 date 所在的这一次（Rei 2026-12-13「打卡重复任务可以跳过这次打卡」）：追加一条 kind = 'skip' 的打卡事件。
+   * 这一次不算完成也不算漏打（连续次数不断），从我的一天消失；下一次照常。之后又打卡，跳过自动作废。
+   * 不能跳过时什么都不写，返回 null；否则返回那条事件（撤销用 unskipCheckIn）。
+   */
+  skipCheckIn(taskId: string, date: string = this.today()): TableMap['check_in'] | null {
+    const t = this.tables.task.get(taskId);
+    if (!t || !this.canSkipCheckIn(taskId, date)) return null;
+    return this.insert('check_in', { task_id: taskId, period_key: periodKeyForTask(t, date), kind: 'skip', amount: 0, at: this.now().toISOString() });
+  }
+
+  /** 撤销跳过：这一次的 skip 事件都打墓碑（同步到别的设备也撤销）。返回打了几条。 */
+  unskipCheckIn(taskId: string, date: string = this.today()): number {
+    const t = this.tables.task.get(taskId);
+    if (!t) return 0;
+    const key = periodKeyForTask(t, date);
+    const rows = this.checkInsOf(taskId)
+      .filter((c) => c.period_key === key && c.kind === 'skip')
+      .map((c) => ({ table: 'check_in' as TableName, row: { ...c, deleted: true } as BaseRow }));
+    this.write(rows);
+    return rows.length;
   }
 
   // ───────────── 人物 ─────────────

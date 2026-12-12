@@ -259,8 +259,9 @@ export interface Streak {
 /**
  * 连续天数：从 since（通常是任务创建日）到 today 的所有周期里，按时间倒序数连续达标的周期。
  * 当前周期还没过完，没达标不算断。
+ * skipped：跳过的周期（Rei 2026-12-13，checkin.ts skippedPeriods）。不算达标、也不算断，数的时候当它不存在。
  */
-export function computeStreak(r: Recurrence, met: ReadonlySet<string>, today: DateKey, since: DateKey): Streak {
+export function computeStreak(r: Recurrence, met: ReadonlySet<string>, today: DateKey, since: DateKey, skipped: ReadonlySet<string> = new Set()): Streak {
   const occ = occurrences(r, since, today);
   // since 落在某周期中间时，那个周期只在已达标时计入（没法要求用户补上创建前的日子）
   const first = periodStart(r, since);
@@ -274,6 +275,7 @@ export function computeStreak(r: Recurrence, met: ReadonlySet<string>, today: Da
   for (let i = occ.length - 1; i >= 0; i--) {
     const k = occ[i]!;
     const ok = met.has(k);
+    if (!ok && skipped.has(k)) continue;
     if (counting) {
       if (ok) cur++;
       else if (k !== current) counting = false;
@@ -283,7 +285,7 @@ export function computeStreak(r: Recurrence, met: ReadonlySet<string>, today: Da
     if (met.has(k)) {
       run++;
       best = Math.max(best, run);
-    } else if (k !== current) run = 0;
+    } else if (k !== current && !skipped.has(k)) run = 0;
   }
   return { current: cur, best, todayMet };
 }

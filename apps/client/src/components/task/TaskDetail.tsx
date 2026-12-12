@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type TouchEvent, type ReactNode, type RefObject } from 'react';
 import { Autocomplete, Button as RacButton, Disclosure, DisclosurePanel, Heading, Input, ListBox, ListBoxItem, SearchField, useFilter } from 'react-aria-components';
-import { AlertTriangle, ArrowLeft, ChevronLeft, Gauge, Hash, ListChecks, Tv, Type, CalendarDays, CornerLeftUp, CornerRightDown, Network, Check, ChevronDown, ChevronRight, CircleCheckBig, CircleHelp, CircleSlash, Archive, ArchiveRestore, Link2, ListPlus, MessageSquarePlus, Pause, Pin, PinOff, Star, Siren, Flag, Play, Plus, RotateCcw, Square, Sun, SunDim, Trash2, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ChevronLeft, Gauge, Hash, ListChecks, Tv, Type, CalendarDays, CornerLeftUp, CornerRightDown, Network, Check, ChevronDown, ChevronRight, CircleCheckBig, CircleHelp, CircleSlash, Archive, ArchiveRestore, Link2, ListPlus, MessageSquarePlus, Pause, Pin, PinOff, Star, Siren, Flag, Play, Plus, RotateCcw, SkipForward, Square, Sun, Undo2, SunDim, Trash2, X } from 'lucide-react';
 import { logicalToday, PLAIN_TYPE_ID, countdownPhrase, findEpisode, firstLine, formatEpisode, formatAmount, formatDuration, formatTarget, formatTaskDate, type DateDisplay, isFinished, predecessorsOf, wouldCreateCycle, successorsOf, taskStreak, hasLibrary, isPersonLibrary, libraryCopy, taskFieldsFor, isMovieItem, type FieldDef, type FieldValue, type LibraryEntry, type Store, type Task, type TaskType } from '@mindough/core';
 import { STAR_CATEGORY, STAR_CATEGORY_ID, URGENT_CATEGORY, URGENT_CATEGORY_ID, IMPORTANT_CATEGORY, IMPORTANT_CATEGORY_ID } from '@mindough/core';
 import { CheckInMetError, checkInMode, isHabit, plainTitleMarkdown, shownFields } from '@mindough/core';
@@ -11,7 +11,7 @@ import { useNow, useStore } from '../../store/StoreProvider';
 import { useUi } from '../../lib/ui';
 import { useSettings } from '../../lib/settings';
 import { useDateDisplay } from '../../lib/date-display';
-import { announceComplete, archiveHabit, checkInMetMessage, closeTask, toggleCheckIn, toggleMyDay, togglePin, tryAddDependency, tryLinkTasks } from '../../lib/actions';
+import { announceComplete, archiveHabit, checkInMetMessage, closeTask, skipHabit, toggleCheckIn, toggleMyDay, togglePin, tryAddDependency, tryLinkTasks, unskipHabit } from '../../lib/actions';
 import { TaskSearch, taskStateText } from './TaskSearch';
 import { imageUrl, titleOf } from '../../lib/view';
 import { typeIcon } from '../../lib/icons';
@@ -403,6 +403,7 @@ function Progress({ store, task, today, onCountInput }: { store: Store; task: Ta
           <div className="progress-sub">
             {recurring && task.completion_mode !== 'once' && <span>{tr('今天')}</span>}
             {sub && <span>{sub}</span>}
+            {recurring && store.isCheckInSkipped(task.id, today) && <span className="progress-skipped">{tr('已跳过这次')}</span>}
             {recurring && streak > 0 && <span>{tr('已连续 {streak} 次', { streak })}</span>}
           </div>
         )}
@@ -928,7 +929,7 @@ function Detail({ task, mode }: { task: Task; mode: DetailMode }) {
   const catIds = store.categoryIdsOfTask(task.id);
   const marks = { star: catIds.includes(STAR_CATEGORY_ID), urgent: catIds.includes(URGENT_CATEGORY_ID), important: catIds.includes(IMPORTANT_CATEGORY_ID) };
   const toggleMark = (id: string, on: boolean) => (on ? store.removeTaskCategory(task.id, id) : store.addTaskCategory(task.id, id));
-  const MENU_ICON = { myday: inDay ? <SunDim size={16} /> : <Sun size={16} />, pin: <Pin size={16} />, unpin: <PinOff size={16} />, star: <Star size={16} style={{ color: STAR_CATEGORY.color ?? undefined }} />, urgent: <Siren size={16} style={{ color: URGENT_CATEGORY.color ?? undefined }} />, important: <Flag size={16} style={{ color: IMPORTANT_CATEGORY.color ?? undefined }} />, done: <Check size={16} />, close: <CircleSlash size={16} />, reopen: <RotateCcw size={16} />, archive: <Archive size={16} />, unarchive: <ArchiveRestore size={16} />, delete: <Trash2 size={16} /> };
+  const MENU_ICON = { myday: inDay ? <SunDim size={16} /> : <Sun size={16} />, pin: <Pin size={16} />, unpin: <PinOff size={16} />, star: <Star size={16} style={{ color: STAR_CATEGORY.color ?? undefined }} />, urgent: <Siren size={16} style={{ color: URGENT_CATEGORY.color ?? undefined }} />, important: <Flag size={16} style={{ color: IMPORTANT_CATEGORY.color ?? undefined }} />, skip: <SkipForward size={16} />, unskip: <Undo2 size={16} />, done: <Check size={16} />, close: <CircleSlash size={16} />, reopen: <RotateCcw size={16} />, archive: <Archive size={16} />, unarchive: <ArchiveRestore size={16} />, delete: <Trash2 size={16} /> };
   const MENU_DO: Record<DetailMenuId, () => void> = {
     myday: () => toggleMyDay(store, ui, task.id),
     pin: () => togglePin(store, ui, task.id),
@@ -947,9 +948,13 @@ function Detail({ task, mode }: { task: Task; mode: DetailMode }) {
     },
     archive: () => archiveHabit(store, ui, task.id, true),
     unarchive: () => archiveHabit(store, ui, task.id, false),
+    skip: () => skipHabit(store, ui, task.id, today),
+    unskip: () => unskipHabit(store, ui, task.id, today),
     delete: () => setConfirmDelete(true),
   };
-  const menu: MenuAction[] = detailMenu(task, inDay, { pinned, enabled: store.pinEnabled(), dayOff }, locked ? undefined : marks)
+  // 跳过这一次（Rei 2026-12-13）：能跳过给「跳过这次」，跳过了给「撤销跳过」；严格模式锁着不给
+  const skipState = locked || !isHabit(task) ? null : store.isCheckInSkipped(task.id, today) ? 'unskip' : store.canSkipCheckIn(task.id, today) ? 'skip' : null;
+  const menu: MenuAction[] = detailMenu(task, inDay, { pinned, enabled: store.pinEnabled(), dayOff }, locked ? undefined : marks, skipState)
     .filter((e) => !locked || !(e.id === 'myday' || e.id === 'pin' || e.id === 'unpin'))
     .map((e) => ({ ...e, icon: MENU_ICON[e.id], onAction: MENU_DO[e.id] }));
 

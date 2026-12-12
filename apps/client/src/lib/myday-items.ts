@@ -5,7 +5,7 @@
  * 再加上今天要打的打卡（Rei 2026-11-09 01:27「打卡任务，如果今天有节点，也要显示在我的一天中」，core checkInDayItems）：虚拟行，
  * 排在手动加的后面；达标了进「已完成」段；用户移出当天（my_day 墓碑）就不再出现。
  */
-import { logicalToday, checkInDayItems, makeupDayItems, myDayItems, pinnedDayItems, withPinned, type MyDayItem, type Store } from '@mindough/core';
+import { logicalToday, checkInDayItems, makeupDayItems, myDayItems, pinnedDayItems, withPinned, withoutSkipped, type MyDayItem, type Store } from '@mindough/core';
 import { visibleDayEntries } from './project-archive';
 
 export function dayItems(store: Store, now: Date = store.now()): MyDayItem[] {
@@ -22,5 +22,6 @@ export function dayItems(store: Store, now: Date = store.now()): MyDayItem[] {
   const byVirtual = new Set(virtual.map((v) => v.task.id));
   virtual.push(...makeupDayItems(tasks, groups, store.listAll('my_day'), checkIns, today, now, seen, store.pinnedAt).filter((v) => !byVirtual.has(v.task.id)));
   // 分段时按 done 拆开，所以达标的会落进「已完成」段；未完成的排在手动加的后面
-  return withPinned([...items, ...virtual], pinnedDayItems(tasks, groups, checkIns, today, now, store.pinnedAt));
+  // 这一次跳过了的打卡（Rei 2026-12-13，core withoutSkipped）：真行、虚拟行、置顶的都不出，下一次照常
+  return withoutSkipped(withPinned([...items, ...virtual], pinnedDayItems(tasks, groups, checkIns, today, now, store.pinnedAt)), checkIns, today, now);
 }

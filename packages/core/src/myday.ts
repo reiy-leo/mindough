@@ -3,7 +3,7 @@
  */
 import { dayOf } from './day-start';
 import { addDays } from './dates';
-import { dueToday, isHabit, progressOn } from './checkin';
+import { dueToday, isHabit, periodKeyForTask, periodSkipped, progressOn } from './checkin';
 import type { DerivedStatus } from './dag';
 import { inArchivedGroup, isGroupArchived } from './group';
 import { isFinished, type CheckIn, type DateKey, type Group, type MyDayEntry, type Task } from './types';
@@ -29,6 +29,23 @@ export function isDoneOn(task: Task, checkIns: readonly CheckIn[], date: DateKey
     return progressOn(task, checkIns.filter((c) => c.task_id === task.id), date, now).met;
   }
   return false;
+}
+
+/**
+ * 打卡 date 所在的这一次跳过了吗（Rei 2026-12-13「打卡重复任务可以跳过这次打卡」，规则见 checkin.ts periodSkipped）。
+ * 跳过的这一次从我的一天消失：不管是虚拟行、真行（拖过、项目自动加、手动加、补打卡）还是置顶的（withoutSkipped）。
+ */
+export function isSkippedOn(task: Task, checkIns: readonly CheckIn[], date: DateKey, now: Date): boolean {
+  if (!isHabit(task) || task.deleted) return false;
+  const key = periodKeyForTask(task, date);
+  const evs = checkIns.filter((c) => !c.deleted && c.task_id === task.id && c.period_key === key);
+  return evs.some((c) => c.kind === 'skip') && periodSkipped(task, evs, now);
+}
+
+/** 去掉这一次跳过了的打卡（我的一天清单、侧栏数字、小组件都经 client lib/myday-items 的 dayItems 用它）。 */
+export function withoutSkipped<T extends { task: Task }>(items: readonly T[], checkIns: readonly CheckIn[], date: DateKey, now: Date): T[] {
+  if (!checkIns.some((c) => c.kind === 'skip' && !c.deleted)) return [...items];
+  return items.filter((i) => !isSkippedOn(i.task, checkIns, date, now));
 }
 
 export interface MyDayItem {
@@ -332,7 +349,8 @@ export function dueTodayCandidates({ tasks, checkIns, derived, recentlyUnlocked,
   }
   for (const t of live) if (t.completion_mode === 'countdown' && t.target_date === taskToday(t, now, today)) push(t, '倒数日到了');
   for (const t of live)
-    if (dueToday(t, today) && !progressOn(t, checkIns.filter((c) => c.task_id === t.id), today, now).met) push(t, '今天要打卡');
+    // 这一次跳过了的（Rei 2026-12-13）不建议，项目也不自动加
+    if (dueToday(t, today) && !progressOn(t, checkIns.filter((c) => c.task_id === t.id), today, now).met && !isSkippedOn(t, checkIns, today, now)) push(t, '今天要打卡');
   const byId = new Map(live.map((t) => [t.id, t]));
   for (const id of recentlyUnlocked) {
     const t = byId.get(id);

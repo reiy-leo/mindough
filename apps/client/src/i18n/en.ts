@@ -1688,4 +1688,11 @@ export const EN: Record<string, EnValue> = {
   "这条评论的操作": "Comment actions",
   "删了一条评论": "Comment deleted",
   "删除这条评论？": "Delete this comment?",
+  "跳过这次": "Skip this time",
+  "撤销跳过": "Undo skip",
+  "已跳过这次": "Skipped this time",
+  "已撤销跳过": "Skip undone",
+  "已跳过": "Skipped",
+  "不算完成，也不算漏打": "Not done, not missed",
+  "{date}：跳过": "{date}: skipped",
 };

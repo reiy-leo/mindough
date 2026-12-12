@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { Menu, MenuItem, MenuTrigger, Popover, Button as RacButton } from 'react-aria-components';
-import { Activity, Archive, ArchiveRestore, ArrowLeft, CalendarCheck2, Check, ChevronDown, ListFilter, ChevronRight, CircleCheck, Ellipsis, Flame, GripHorizontal, History, PanelRight, Pin, PinOff, Sun, SunDim, Timer } from 'lucide-react';
+import { Activity, Archive, ArchiveRestore, ArrowLeft, CalendarCheck2, Check, ChevronDown, ListFilter, ChevronRight, CircleCheck, Ellipsis, Flame, GripHorizontal, History, PanelRight, Pin, PinOff, SkipForward, Sun, SunDim, Timer, Undo2 } from 'lucide-react';
 import { logicalToday, buildRatioIndex, describeRecurrence, dueToday, entriesFor, isFinished, isMoodId, moodLabel, MOOD_IDS, habitRule, parseRecurrence, taskStreak, type DateKey, type Task } from '@mindough/core';
 import { useNow, useStore } from '../store/StoreProvider';
 import { CategoryLabel, CategoryLabels, NO_CATEGORY } from '../components/CategoryPicker';
@@ -10,7 +10,7 @@ import { DrawerButton } from '../components/DrawerButton';
 import { Button, Empty, MenuAt, NewButton, Section, Tip, TipButton, useContextMenuAt, type MenuAction } from '../ui/primitives';
 import { useColorLevel, vividVar } from '../lib/color-level';
 import { habitMenu } from '../lib/task-menu';
-import { archiveHabit, toggleMyDay, togglePin } from '../lib/actions';
+import { archiveHabit, skipHabit, toggleMyDay, togglePin, unskipHabit } from '../lib/actions';
 import { createBlankTask } from '../lib/blank-task';
 import { isHeatmapOpen, toggleHeatmapOpen } from '../lib/habit-heatmap';
 import { Heatmap } from '../components/Heatmap';
@@ -74,14 +74,18 @@ export function CheckInsPage() {
     // 项目关了「出现在我的一天」（Rei 2026-12-11）：不算在里面，菜单不给「加入我的一天」
     const dayOff = store.myDayOff(t.id);
     const inDay = !dayOff && (dayIds.has(t.id) || store.isPinned(t));
-    const icon = { open: <PanelRight size={16} />, myday: inDay ? <SunDim size={16} /> : <Sun size={16} />, pin: <Pin size={16} />, unpin: <PinOff size={16} />, archive: <Archive size={16} />, unarchive: <ArchiveRestore size={16} /> };
-    return habitMenu(!!t.archived_at, inDay, store.isPinned(t), store.pinEnabled(), dayOff).map((e) => ({
+    const icon = { open: <PanelRight size={16} />, myday: inDay ? <SunDim size={16} /> : <Sun size={16} />, pin: <Pin size={16} />, unpin: <PinOff size={16} />, skip: <SkipForward size={16} />, unskip: <Undo2 size={16} />, archive: <Archive size={16} />, unarchive: <ArchiveRestore size={16} /> };
+    // 跳过这一次（Rei 2026-12-13）：严格模式锁着的不给
+    const skip = settings.strictMode ? null : store.isCheckInSkipped(t.id, today) ? 'unskip' : store.canSkipCheckIn(t.id, today) ? 'skip' : null;
+    return habitMenu(!!t.archived_at, inDay, store.isPinned(t), store.pinEnabled(), dayOff, skip).map((e) => ({
       ...e,
       icon: icon[e.id],
       onAction: () => {
         if (e.id === 'open') ui.openEditor(t.id);
         else if (e.id === 'myday') toggleMyDay(store, ui, t.id);
         else if (e.id === 'pin' || e.id === 'unpin') togglePin(store, ui, t.id);
+        else if (e.id === 'skip') skipHabit(store, ui, t.id, today);
+        else if (e.id === 'unskip') unskipHabit(store, ui, t.id, today);
         else archiveHabit(store, ui, t.id, e.id === 'archive');
       },
     }));
@@ -98,7 +102,9 @@ export function CheckInsPage() {
   const dueNow = recurring.filter((t) => dueToday(t, today));
   // 按今天排（Rei 2026-11-09 01:05「今天打卡完成的放在已打卡section，不是今天的打卡不显示」）：
   // 今天要打、还没达标的在上；今天达标的进「已打卡」（可折叠，本机记住，默认展开）；今天不用打的不列（「按类型」里还看得到）
-  const dueOpen = dueNow.filter((t) => !store.progress(t.id, today)?.met);
+  // 这一次跳过了的（Rei 2026-12-13）不在「今天要打卡」，单独放在最下面「已跳过」
+  const skippedNow = recurring.filter((t) => store.isCheckInSkipped(t.id, today));
+  const dueOpen = dueNow.filter((t) => !store.progress(t.id, today)?.met && !skippedNow.includes(t));
   const dueMet = dueNow.filter((t) => store.progress(t.id, today)?.met);
   const doneOpen = settings.checkInsDoneOpen !== false;
   // 可以补打（Rei 2026-11-09 01:52）：今天不用打、上一个节点没达标、还没到下一个节点的（core makeupNode）；严格模式下不给补
@@ -108,6 +114,7 @@ export function CheckInsPage() {
 
   const row = (t: Task) => {
     const s = taskStreak(t, store.checkInsOf(t.id), now);
+    const skipped = store.isCheckInSkipped(t.id, today);
     const type = store.get('task_type', t.type_id);
     const color = type?.color && type.layout !== 'text' ? type.color : undefined;
     const open = isHeatmapOpen(settings.habitHeatmapOpen, t.id);
@@ -137,6 +144,12 @@ export function CheckInsPage() {
           <span className="habit-meta">
             {arrange !== 'category' && catOf(t) && <CategoryLabels cats={store.categoriesOfTask(t)} size={12} />}
             {describeRecurrence(parseRecurrence(t.recurrence), { lunar: lunarUi, today })}
+            {/* 这一次跳过了（Rei 2026-12-13）：一个小图标，悬停「已跳过这次」 */}
+            {skipped && (
+              <HoverTip className="habit-skipped" tip={tr('已跳过这次')}>
+                <SkipForward size={12} aria-hidden />
+              </HoverTip>
+            )}
             {s && (
               // 只放图标 + 数字（Rei 2026-11-09 03:43「连续用grip-horizontal。连续和最长(图标用ellipsis)的文字都不显示」）；
               // 「连续 N 天」「最长 N 天」在悬停提示和读屏名里
@@ -175,6 +188,7 @@ export function CheckInsPage() {
               end={today}
               ratioFor={(d) => idx.taskRatio(t.id, d)}
               madeUp={(d) => idx.madeUp(t.id, d)}
+              skipped={(d) => idx.skipped(t.id, d)}
               color={color}
               label={tr('{title} 的打卡记录', { title: title(t) })}
             />
@@ -347,6 +361,12 @@ export function CheckInsPage() {
             </div>
           )}
         </section>
+      )}
+
+      {skippedNow.length > 0 && (
+        <Section title={<><SkipForward size={15} /> {tr('已跳过')}</>} extra={<span className="muted small">{tr('不算完成，也不算漏打')}</span>}>
+          <div className="habit-list">{skippedNow.map(row)}</div>
+        </Section>
       )}
         </>
       )}

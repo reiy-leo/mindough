@@ -15,7 +15,7 @@
  */
 import { addDays, toDateKey } from './dates';
 import { dayOf } from './day-start';
-import { foldTimer, formatDuration, habitRule, periodKeyForTask, progressOn } from './checkin';
+import { foldTimer, formatDuration, habitRule, periodKeyForTask, periodSkipped, progressOn } from './checkin';
 import { isDueOn, parseRecurrence } from './recurrence';
 import { isFinished, type CheckIn, type DateKey, type Task } from './types';
 import { tr } from './i18n';
@@ -164,6 +164,8 @@ export function upcomingReminders(tasks: readonly Task[], checkIns: readonly Che
         if (day < created || !isDueOn(rec, day)) continue;
         // 这个周期已经达标（今天已经打过卡）就不提醒
         if (progressOn(t, events, day, opts.now).met) continue;
+        // 这一次跳过了（Rei 2026-12-13）也不提醒
+        if (events.some((e) => e.kind === 'skip') && periodSkipped(t, events.filter((e) => e.period_key === periodKeyForTask(t, day)), opts.now)) continue;
         push({ id: reminderId(t.id, 'checkin', day), taskId: t.id, kind: 'checkin', at: wallTimeToEpoch(day, time, tz), date: day });
       }
       continue;
