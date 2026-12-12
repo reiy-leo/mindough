@@ -168,7 +168,7 @@ export function ScenariosSection() {
       <div className="card settings-card">
         {row(ALL_SCENARIO_ID, tr('全部'), tr('不筛选，显示你所有的数据。'))}
         {own.map((s) => row(s.id, s.name, demo ? tr('离开演示后才能修改') : scenarioSummary(s), !demo))}
-        {row(DEMO_SCENARIO_ID, tr('演示'), demo ? tr('现在看到的是演示数据，可以随便改。改动只存在这台设备的演示库里，不会同步。关掉就回到你自己的数据。') : tr('打开后换成一份演示数据，可以随便试。你自己的数据不受影响，演示数据也不会混进来。'))}
+        {row(DEMO_SCENARIO_ID, tr('演示'), demo ? tr('现在看到的是演示数据，可以随便改。改动只存在这台设备的演示库里，不会同步。') : tr('打开后换成一份演示数据，可以随便试。你自己的数据不受影响，演示数据也不会混进来。'))}
         <DemoRows />
       </div>
       {!demo && (

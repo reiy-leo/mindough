@@ -986,7 +986,7 @@ export const EN: Record<string, EnValue> = {
   '关闭演示模式？': 'Turn off Demo Mode?',
   '关闭演示模式': 'Turn Off Demo Mode',
   ' · 演示库': ' · Demo database',
-  '现在看到的是演示数据，可以随便改。改动只存在这台设备的演示库里，不会同步。关掉就回到你自己的数据。': 'You’re looking at demo data — change anything you like. Changes stay in this device’s demo database and don’t sync. Turn this off to go back to your own data.',
+  '现在看到的是演示数据，可以随便改。改动只存在这台设备的演示库里，不会同步。': 'You’re looking at demo data — change anything you like. Changes stay in this device’s demo database and don’t sync.',
   '打开后换成一份演示数据，可以随便试。你自己的数据不受影响，演示数据也不会混进来。': 'Switch to a set of demo data you can play with. Your own data isn’t touched, and the demo data never mixes into it.',
   '清空演示库，重新生成一份演示数据。你自己的数据不受影响。': 'Erase the demo database and create fresh demo data. Your own data isn’t touched.',
   '清除旧演示数据': 'Clear Old Demo Data',

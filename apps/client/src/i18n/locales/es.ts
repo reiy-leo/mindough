@@ -1333,7 +1333,7 @@ export const MESSAGES: Record<string, MessageValue> = {
   "关闭演示模式？": "¿Desactivar el modo demo?",
   "关闭演示模式": "Desactivar modo demo",
   " · 演示库": " · Base de demostración",
-  "现在看到的是演示数据，可以随便改。改动只存在这台设备的演示库里，不会同步。关掉就回到你自己的数据。": "Estás viendo datos de demostración: cambia lo que quieras. Los cambios se quedan en la base de demostración de este dispositivo y no se sincronizan. Desactívalo para volver a tus datos.",
+  "现在看到的是演示数据，可以随便改。改动只存在这台设备的演示库里，不会同步。": "Estás viendo datos de demostración: cambia lo que quieras. Los cambios se quedan en la base de demostración de este dispositivo y no se sincronizan.",
   "打开后换成一份演示数据，可以随便试。你自己的数据不受影响，演示数据也不会混进来。": "Cambia a unos datos de demostración para probar lo que quieras. Tus datos no se tocan y los de demostración nunca se mezclan con ellos.",
   "清空演示库，重新生成一份演示数据。你自己的数据不受影响。": "Borra la base de demostración y crea datos de demostración nuevos. Tus datos no se tocan.",
   "清除旧演示数据": "Borrar datos de demostración antiguos",
