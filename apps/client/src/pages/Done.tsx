@@ -10,12 +10,12 @@ import { tr, trc } from '../lib/i18n';
  * 列出完成和关闭的任务，按结束时间从新到旧，按结束那天分段（今天 / 昨天 / 具体日期）；规则在 core done-list.ts。
  * 只按日期分段，不能改（Rei 2026-11-12 10:19「默认按照日期分区，不能修改」）：原来右上角的分区按钮（按日期 / 不分区）去掉了，
  * 本机设置里存过的 listViews.done 不再读，也不迁移。
- * 归档项目里的任务不列（用 store.activeTasks()，和积压、待安排一样）。行用 TaskRow：点圆圈重新打开，点行在右列看详情。
+ * 归档项目里的任务不列（用 store.scopedTasks()：去掉归档项目，再按使用场景筛，和积压、待安排一样）。行用 TaskRow：点圆圈重新打开，点行在右列看详情。
  */
 export function DonePage() {
   const store = useStore();
   const today = store.today();
-  const days = doneDays(store.activeTasks());
+  const days = doneDays(store.scopedTasks());
   return (
     <div className="page done-page">
       {/* 不放页头（Rei 2026-11-12 10:19「已完成页：去掉header」）：电脑上没有大标题和图标，手机顶栏也不放按钮（整行收成状态栏那一截）；

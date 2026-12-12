@@ -23,5 +23,7 @@ export function dayItems(store: Store, now: Date = store.now()): MyDayItem[] {
   virtual.push(...makeupDayItems(tasks, groups, store.listAll('my_day'), checkIns, today, now, seen, store.pinnedAt).filter((v) => !byVirtual.has(v.task.id)));
   // 分段时按 done 拆开，所以达标的会落进「已完成」段；未完成的排在手动加的后面
   // 这一次跳过了的打卡（Rei 2026-12-13，core withoutSkipped）：真行、虚拟行、置顶的都不出，下一次照常
-  return withoutSkipped(withPinned([...items, ...virtual], pinnedDayItems(tasks, groups, checkIns, today, now, store.pinnedAt)), checkIns, today, now);
+  const all = withoutSkipped(withPinned([...items, ...virtual], pinnedDayItems(tasks, groups, checkIns, today, now, store.pinnedAt)), checkIns, today, now);
+  // 使用场景（Rei 2026-12-13，core scenarios.ts）：只留场景里的；行不删，换回「全部」就都回来
+  return store.currentScenario() ? all.filter((i) => store.inScenario(i.task)) : all;
 }

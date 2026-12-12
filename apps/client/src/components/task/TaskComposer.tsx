@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { withScenarioDefaults } from '../../lib/scenario';
 import { Button as RacButton } from 'react-aria-components';
 import { Bell, CalendarDays, CircleHelp, CornerDownRight, Library, Link2, Milestone as MilestoneIcon, Shapes, Smile, Sparkles, Tag, Wallet, X } from 'lucide-react';
 import { MoodIcon } from '../journal/MoodIcon';
@@ -163,7 +164,7 @@ function Composer() {
   const store = useStore();
   const { skin } = useSettings();
   const req = ui.quickCreate!;
-  const [d, setD] = useState<Draft>(() => ({ ...initialDraft(store, req.defaults, req.people ?? []), related: req.related ?? [] }));
+  const [d, setD] = useState<Draft>(() => ({ ...initialDraft(store, req.after ? req.defaults : withScenarioDefaults(store, req.defaults), req.people ?? []), related: req.related ?? [] }));
   const set = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p }));
   // 从在线结果建的资料：关掉面板时还没有任务用到的（取消了、或去掉了）就删掉，不在库里留下没用的条目
   const onlineCreated = useRef<string[]>([]);

@@ -321,7 +321,7 @@ export function CountdownsPage() {
   // 归档了的项目里的倒数日不列（Rei 2026-11-05）
   // 还没选日期的也列（Rei 2026-11-12 09:23「倒数日页新建的、还没标题的任务，从一开始就要立刻显示在列表里」）：
   // 「新建」一点就在列表里（标题位「未命名倒数日」，多条编号「未命名倒数日2」…，只显示不入库；天数位「还没选日期」），排在最前、新建的在上（lib/countdown-view withUndated）
-  const all = store.activeTasks().filter((t) => t.completion_mode === 'countdown' && t.status !== '关闭');
+  const all = store.scopedTasks().filter((t) => t.completion_mode === 'countdown' && t.status !== '关闭');
   const countdowns = withUndated(
     sortCountdowns(
       all.filter((t) => t.target_date).map((t) => ({ t, n: daysOf(t) })),

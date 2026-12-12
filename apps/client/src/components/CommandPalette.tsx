@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { withScenarioDefaults } from '../lib/scenario';
 import { Dialog, Input, Modal, ModalOverlay, SearchField, Button as RacButton } from 'react-aria-components';
 import { CornerDownLeft, FileDown, NotebookPen, Plus, Search } from 'lucide-react';
 import { plainTitleMarkdown, type SearchHit } from '@mindough/core';
@@ -49,7 +50,7 @@ export function CommandPalette() {
   const didaIndex = journalIndex + (showJournal ? 1 : 0);
   const offset = didaIndex + (showDida ? 1 : 0);
   const createFromQuery = () => {
-    const t = store.createTask({ body_md: plainTitleMarkdown(q.trim()) });
+    const t = store.createTask(withScenarioDefaults(store, { body_md: plainTitleMarkdown(q.trim()) }));
     store.addToMyDay(t.id);
     ui.toast({ tone: 'success', message: tr('已新建并加入我的一天：「{trim}」', { trim: clipName(q) }) });
     close();

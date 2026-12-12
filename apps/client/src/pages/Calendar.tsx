@@ -94,7 +94,7 @@ export function CalendarPage() {
   const ui = useUi();
 
   // 完成、关闭的不列；重复的（打卡）不画进格子；归档项目里的不列（activeTasks 已排除）
-  const active = store.activeTasks();
+  const active = store.scopedTasks();
   const items: Item[] = useMemo(() => {
     const out: Item[] = [];
     for (const t of active) {

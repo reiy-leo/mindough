@@ -40,7 +40,8 @@ import { dataLabel, tr, trc } from '../lib/i18n';
 function GroupCard({ group: g }: { group: Group }) {
   const store = useStore();
   const menu = useContextMenuAt();
-  const tasks = store.tasks().filter((t) => t.group_id === g.id);
+  // 使用场景（Rei 2026-12-13）：只数场景里的任务（项目是因为类型命中才显示的，只数命中的那几件）
+  const tasks = store.tasks().filter((t) => t.group_id === g.id && store.inScenario(t));
   const open = tasks.filter((t) => !isFinished(t.status)).length;
   const blocked = tasks.filter((t) => store.derived().get(t.id)?.state === '被阻塞').length;
   const c = store.category(g.category_id);
@@ -102,9 +103,11 @@ export function GroupsPage() {
   const setCat = (id: string) => store.setPref(PROJECTS_CATEGORY_PREF, id);
   // 归档了的（Rei 2026-11-05「项目可以归档」）不在主列表，放在最下面折叠的「已归档（N）」一节，默认收起；筛选只管主列表
   const [archivedOpen, setArchivedOpen] = useState(false);
-  const archived = store.archivedGroups();
+  // 使用场景（Rei 2026-12-13，core scenarioGroupIds）：只列场景选的项目、和有任务因类型命中的项目
+  const shown = store.scenarioGroupIds();
+  const archived = store.archivedGroups().filter((g) => !shown || shown.has(g.id));
   // 类型（Rei 2026-10-26，和任务、打卡共用一套）：筛选只列有项目挂着的类型，空的不显示
-  const all = store.activeGroups();
+  const all = store.activeGroups().filter((g) => !shown || shown.has(g.id));
   const catOf = (g: Group) => store.category(g.category_id);
   // 选着的类型底下暂时没有项目，也留在筛选里，不然看不出现在筛的是谁
   const usedCats = store.categories(true).filter((c) => c.id === cat || all.some((g) => catOf(g)?.id === c.id));
@@ -182,7 +185,7 @@ export function GroupDetailPage({ id }: { id: string }) {
   const g = store.get('group', id);
   if (!g) return <Empty title={tr('找不到这个项目')} hint={tr('可能已经删除了')} />;
   const tasks: Task[] = sortTasks(
-    store.tasks().filter((t) => t.group_id === id),
+    store.tasks().filter((t) => t.group_id === id && store.inScenario(t)),
     prefs.sort,
     prefs.dir,
   );

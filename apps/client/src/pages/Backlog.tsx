@@ -6,6 +6,7 @@
  * 段标题能收起（SectionedList）。分了区不能拖（同我的一天分区时），行左边照样留把手那一格，圈和标题不挪位置；段里的顺序就是手动拖的顺序。
  * 按钮：电脑在件数那行右边，手机在顶栏右边（左边是抽屉按钮）。分区方式跟着账户同步（同步偏好 list_view.backlog.section），收起状态只在本机（lib/view-prefs）。
  */
+import { withScenarioDefaults } from '../lib/scenario';
 import { GridList, GridListItem, useDragAndDrop, Button as RacButton } from 'react-aria-components';
 import { CalendarPlus, Inbox, Plus } from 'lucide-react';
 import type { Task } from '@mindough/core';
@@ -111,7 +112,7 @@ export function BacklogPage() {
     <div className="page">
       {/* 中间列不放页头（Rei 2026-10-26）：最上面是添加框，加进待安排；件数挪到列表上方的小字。
           原来页头的「新建任务」按钮去掉了，右下角的新建按钮也去掉了（Rei 2026-11-08）：N 照常打开完整的新建面板 */}
-      <QuickAddBar placeholder={tr('想到什么先记下，按回车添加到等待安排')} label={tr('添加任务到等待安排')} draftKey={draftKey('backlog')} create={(body) => store.createTask({ body_md: body }).id}
+      <QuickAddBar placeholder={tr('想到什么先记下，按回车添加到等待安排')} label={tr('添加任务到等待安排')} draftKey={draftKey('backlog')} create={(body) => store.createTask(withScenarioDefaults(store, { body_md: body })).id}
         meta={
           <div className="list-meta">
             <h1 className="sr-only">{tr('等待安排')}</h1>

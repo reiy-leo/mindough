@@ -5,6 +5,7 @@
 import { isStrictLocked, StrictModeError, violatesStrict } from './strict';
 import { HlcClock } from './hlc';
 import { uuidv7 } from './uuid';
+import { ALL_SCENARIO_ID, normalizeScenarioName, parseScenario, SCENARIO_ID_PREFIX, SCENARIO_PREF_PREFIX, scenarioIncludes, scenarioNewTaskCategory, scenarioNewTaskGroup, scenariosOf, scenarioValue, type Scenario, type ScenarioPatch } from './scenarios';
 import { normalizeIconColor } from './icon-color';
 import { normalizeRange } from './date-range';
 import { backlogTasks } from './backlog';
@@ -2567,6 +2568,8 @@ export class Store {
     const out: LedgerEntry<Task>[] = [];
     for (const t of this.tables.task.values()) {
       if (!countsInLedger(t)) continue;
+      // 使用场景（Rei 2026-12-13）：成本页只算场景里的任务
+      if (!this.inScenario(t)) continue;
       out.push({ task: t, cents: normalizeMoneyCents(t.money_cents)!, day: moneyDay(t), categoryId: this.ledgerCategoryOf(t) });
     }
     return out;
@@ -2846,13 +2849,13 @@ export class Store {
     // 置顶的任务每天都在我的一天里，不进待安排（Rei 2026-11-08）
     // 藏起来的自动行（项目关了「出现在我的一天」，Rei 2026-11-22）不算在今天里，任务回到待安排
     // 置顶的、但项目关了「出现在我的一天」的（Rei 2026-12-11）：不在我的一天，照普通任务算
-    return backlogTasks(this.activeTasks().filter((t) => !this.pinnedAt(t) || this.inMutedGroup(t)), this.visibleMyDayRows(today), today);
+    return backlogTasks(this.scopedTasks().filter((t) => !this.pinnedAt(t) || this.inMutedGroup(t)), this.visibleMyDayRows(today), today);
   }
 
   /** 过期积压：定了日期、没做完、已经过期的任务，最近过期在上；没到期的不放（见 overdue-backlog.ts，Rei 2026-11-11）。 */
   overdueBacklog(now: Date = this.now(), deviceToday: string = this.today(now)): Task[] {
     // 归档了的项目里的任务不算（Rei 2026-11-05）
-    return overdueBacklogTasks(this.activeTasks(), now, deviceToday);
+    return overdueBacklogTasks(this.scopedTasks(), now, deviceToday);
   }
 
   /** 待安排里拖动排序：这几件按新顺序重新占用它们原来的那些 sort 值（不影响别的任务的相对顺序）。 */
@@ -3244,6 +3247,107 @@ export class Store {
     if (cur && JSON.stringify(cur.value) === JSON.stringify(value)) return;
     if (this.raw('pref', id)) this.update('pref', id, { value, deleted: false });
     else this.insert('pref', { id, key, value });
+  }
+
+  // ───────────── 使用场景（Rei 2026-12-13，scenarios.ts / docs/SCENARIOS.md） ─────────────
+
+  /** 这台设备现在用的场景 id（null = 全部，不筛选）。只在内存，界面启动时从本机设置给进来。 */
+  private scenarioId: string | null = null;
+  private scenarioCache: { version: number; id: string | null; scenario: Scenario | null } | null = null;
+
+  /** 自建场景，按建的先后。 */
+  scenarios(): Scenario[] {
+    return scenariosOf(this.list('pref'));
+  }
+
+  scenarioById(id: string | null | undefined): Scenario | null {
+    if (!id) return null;
+    const row = this.get('pref', prefId(SCENARIO_PREF_PREFIX + id));
+    return row ? parseScenario(row.key, row.value) : null;
+  }
+
+  /** 新建场景，返回它（名字空返回 null）。默认什么都不选、显示没项目的任务。 */
+  createScenario(name: string, init: ScenarioPatch = {}): Scenario | null {
+    const n = normalizeScenarioName(name);
+    if (!n) return null;
+    const id = SCENARIO_ID_PREFIX + uuidv7();
+    this.setPref(SCENARIO_PREF_PREFIX + id, scenarioValue({ groups: [], categories: [], ungrouped: true, ...init, name: n }));
+    return this.scenarioById(id);
+  }
+
+  /** 改场景（名字、项目、类型、开关）；名字改成空的不改名。 */
+  updateScenario(id: string, patch: ScenarioPatch): Scenario | null {
+    const cur = this.scenarioById(id);
+    if (!cur) return null;
+    const name = patch.name !== undefined ? normalizeScenarioName(patch.name) || cur.name : cur.name;
+    this.setPref(SCENARIO_PREF_PREFIX + id, scenarioValue({ ...cur, ...patch, name }));
+    return this.scenarioById(id);
+  }
+
+  /** 删场景：偏好行打墓碑（照常同步）。正在用它的设备退回「全部」。 */
+  deleteScenario(id: string): void {
+    const pid = prefId(SCENARIO_PREF_PREFIX + id);
+    if (this.get('pref', pid)) this.remove('pref', pid);
+  }
+
+  /** 换场景（null / 'all' = 全部）。不写库，只换筛选；界面跟着刷新。 */
+  setScenario(id: string | null): void {
+    const next = id && id !== ALL_SCENARIO_ID ? id : null;
+    if (next === this.scenarioId) return;
+    this.scenarioId = next;
+    this._version++;
+    for (const fn of this.listeners) fn();
+  }
+
+  /** 现在用的场景；没设、是「全部」、或场景已经删了，都是 null（不筛选）。 */
+  currentScenario(): Scenario | null {
+    const c = this.scenarioCache;
+    if (c && c.version === this._version && c.id === this.scenarioId) return c.scenario;
+    const scenario = this.scenarioById(this.scenarioId);
+    this.scenarioCache = { version: this._version, id: this.scenarioId, scenario };
+    return scenario;
+  }
+
+  /** 任务在现在的场景里吗（规则见 scenarios.ts scenarioIncludes）。没在筛选时都算。 */
+  inScenario(task: Pick<Task, 'id' | 'group_id' | 'category_id'>): boolean {
+    const s = this.currentScenario();
+    if (!s) return true;
+    return scenarioIncludes(s, { group_id: task.group_id ?? null, categoryIds: s.categories.length ? this.categoryIdsOfTask(task) : [] }, this.resolveCat);
+  }
+
+  /** activeTasks() 再按现在的场景筛一遍。等待安排、积压、日历、打卡、倒数日、已完成这些列表用它；提醒照旧用 activeTasks()。 */
+  scopedTasks(): Task[] {
+    const all = this.activeTasks();
+    return this.currentScenario() ? all.filter((t) => this.inScenario(t)) : all;
+  }
+
+  /**
+   * 场景里能看见的项目 id（null = 不筛选，全都看得见）：场景选中的，加上有任务因为类型命中而显示的项目。
+   * 项目列表、侧栏置顶的项目、搜索里的项目用它。
+   */
+  scenarioGroupIds(): Set<string> | null {
+    const s = this.currentScenario();
+    if (!s) return null;
+    const out = new Set(s.groups);
+    if (s.categories.length) for (const t of this.list('task')) if (t.group_id && !out.has(t.group_id) && this.inScenario(t)) out.add(t.group_id);
+    return out;
+  }
+
+  /** 场景里新建任务、又没说放哪儿时带上的项目或类型（代定，scenarios.ts scenarioNewTaskGroup）。没在筛选、或开着「显示没项目的任务」时是空的。 */
+  scenarioNewTaskDefaults(): { group_id?: string; category_id?: string } {
+    const s = this.currentScenario();
+    const alive = (id: string) => {
+      const g = this.get('group', id);
+      return !!g && !isGroupArchived(g);
+    };
+    const g = scenarioNewTaskGroup(s, alive);
+    if (g) return { group_id: g };
+    const c = scenarioNewTaskCategory(s, alive, (id) => {
+      const r = this.resolveCat(id);
+      return !!r && !!this.get('category', r);
+    });
+    const rc = c ? this.resolveCat(c) : null;
+    return rc ? { category_id: rc } : {};
   }
 
   // ───────────── 一天从几点开始 ─────────────

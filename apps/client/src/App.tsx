@@ -1,7 +1,7 @@
 import { installStrictGuard, useStrictSync } from './lib/strict';
 import { lazy, memo, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode, type TouchEvent as ReactTouchEvent } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { DemoModeBadge } from './components/DemoMode';
+import { ScenarioBadge } from './components/Scenario';
 import { isDemoMode } from './lib/demo-mode';
 import { Dialog, Heading, Modal, ModalOverlay, Button as RacButton } from 'react-aria-components';
 import { Calendar, CalendarCheck2, CalendarClock, CircleCheck, ChevronRight, Hourglass, Library, MoreHorizontal, NotebookPen, Search, Settings, Inbox, Shapes, Sun, Tags, Wallet, X, type LucideIcon } from 'lucide-react';
@@ -161,7 +161,9 @@ const DONE_ITEM = NAV.find((n) => n.page === 'done')!;
 function navSections(store: Store): NavSection[] {
   const pinned = store.sidebarLibraries();
   const pinnedIds = pinned.map((t) => t.id);
-  const pinnedGroups = store.sidebarGroups();
+  // 使用场景（Rei 2026-12-13）：放进侧栏的项目也只留场景里看得见的
+  const shownGroups = store.scenarioGroupIds();
+  const pinnedGroups = store.sidebarGroups().filter((g) => !shownGroups || shownGroups.has(g.id));
   const pinnedGroupIds = pinnedGroups.map((g) => g.id);
   return NAV_SECTIONS.map((sec) => {
     if (sec.id === 'plan') {
@@ -638,8 +640,8 @@ function MobileDrawer({ isOpen, onOpenChange, children }: { isOpen: boolean; onO
             <Heading slot="title" id="drawer-title" className="drawer-title">
               {appName()}
             </Heading>
-            {/* 演示模式（Rei 2026-11-18）：手机没有悬停，点按就弹确认 */}
-            <DemoModeBadge className="is-drawer" />
+            {/* 使用场景（Rei 2026-12-13，原来的演示模式徽标并进来）：点了出菜单换场景，换之前弹确认 */}
+            <ScenarioBadge className="is-drawer" />
             {children}
           </div>
         </Dialog>
@@ -907,8 +909,8 @@ export function App() {
         <aside className="sidebar">
           {/* macOS 无标题栏时给红绿灯让位、可拖动窗口（双击放大）；其他平台不显示 */}
           <div className="titlebar-space" data-tauri-drag-region aria-hidden />
-          {/* 演示模式（Rei 2026-11-18）：侧栏最上面一个小徽标，点了确认关闭 */}
-          <DemoModeBadge compact={narrow} />
+          {/* 使用场景（Rei 2026-12-13）：搜索框上方写着现在的场景名，点了出菜单换场景（含进出演示），换之前弹确认；演示时警告黄底 */}
+          <ScenarioBadge compact={narrow} />
           <RacButton className="sidebar-search" aria-label={tr('搜索')} onPress={() => ui.setPaletteOpen(true)}>
             <Search size={15} />
             <span className="grow">{tr('搜索')}</span>

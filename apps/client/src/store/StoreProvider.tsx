@@ -8,6 +8,7 @@ import { installAttachmentCache } from '../lib/attachment-cache';
 import { installWindowSync, isAuxWindow } from '../lib/windows';
 import { installWidgetSnapshot } from '../lib/widget-snapshot';
 import { closeWebSqlite, migrateFromTurso, openWebSqlite, terminateWebSqlite, webSqliteSupported, WEB_DB_FILE } from './sqlite-web';
+import { installScenario, savedScenarioId } from '../lib/scenario';
 import { DEMO_DB_FILE, DEMO_LS_PREFIX, DEMO_MODE_CHECKED_META, installDemoModeRelay, isDemoMode, readDemoFlag, setActiveDemo, writeDemoFlag } from '../lib/demo-mode';
 import { acquireTabLock, type TabLock } from './tab-lock';
 import { isTauri, openTauriSqlite } from './sqlite-tauri';
@@ -139,6 +140,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setBlocked(null);
       const s = await openWebStore();
       if (!alive) return;
+      // 使用场景（Rei 2026-12-13）：先把本机记着的场景交给 Store，第一屏就是筛过的
+      if (!isDemoMode()) s.setScenario(savedScenarioId());
       opened = s;
       setStore(s);
       lock.lost.then(async () => {
@@ -172,6 +175,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => (store && live ? installAttachmentCache(store) : undefined), [store, live]);
   // 别的窗口开 / 关了演示模式：存好手上的改动，跟着重载
   useEffect(() => (store ? installDemoModeRelay(store) : undefined), [store]);
+  // 使用场景：本机记着哪个、场景名单抄到本机（演示里列菜单用）、别的窗口换了跟着换（lib/scenario.ts）
+  useEffect(() => (store ? installScenario(store) : undefined), [store]);
   if (error) return <div className="boot-error">{tr('打不开本地数据：{error}', { error })}</div>;
   if (blocked)
     return (

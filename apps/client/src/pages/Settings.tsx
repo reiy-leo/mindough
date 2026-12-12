@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Radio, RadioGroup } from 'react-aria-components';
-import { AlertCircle, ArrowLeftRight, Bell, Calendar as CalendarIcon, CalendarCheck2, ChevronLeft, ChevronRight, CircleUser, Clock, CloudCheck, CloudOff, Database, Info, Laptop, NotebookPen, ListTodo, LogIn, LogOut, MonitorCog, MonitorSmartphone, Palette, RefreshCw, Settings as SettingsIcon, ShieldCheck, type LucideIcon } from 'lucide-react';
+import { AlertCircle, ArrowLeftRight, Bell, Calendar as CalendarIcon, CalendarCheck2, ChevronLeft, ChevronRight, CircleUser, Clock, CloudCheck, CloudOff, Database, Info, Laptop, Layers, NotebookPen, ListTodo, LogIn, LogOut, MonitorCog, MonitorSmartphone, Palette, RefreshCw, Settings as SettingsIcon, ShieldCheck, type LucideIcon } from 'lucide-react';
 import { href, isSettingsSection, navigate, useRoute, type SettingsSection } from '../lib/router';
 import { focusMainWindow, isSettingsWindow, SETTINGS_NAV_EVENT } from '../lib/windows';
 import { relay } from '../lib/window-relay';
@@ -15,10 +15,11 @@ import { autostartEnabled, autostartSupported, minimizeOnAutostart, setAutostart
 import { rememberWindow, setRememberWindow, windowStateSupported } from '../lib/window-state';
 import { normalizeStartPage, START_PAGES, type StartPage } from '../lib/start-page';
 import { normalizeToastPosition, TOAST_POSITIONS, type ToastPosition } from '../lib/toast-position';
-import { addDays, clearOldDemoRows, DATE_DISPLAYS, demoBatchWrites, DEMO_STAMP_META, formatTaskDate, isChineseLocale, oldDemoRows, syncedAgo, toDateKey, type DateDisplay } from '@mindough/core';
+import { addDays, DATE_DISPLAYS, formatTaskDate, isChineseLocale, syncedAgo, toDateKey, type DateDisplay } from '@mindough/core';
 import { Button, ConfirmDialog, Section, Segmented, Select, Switch } from '../ui/primitives';
 import { DemoOffDialog } from '../components/DemoMode';
-import { isDemoMode, switchDemoMode } from '../lib/demo-mode';
+import { ScenariosSection } from '../components/Scenario';
+import { isDemoMode } from '../lib/demo-mode';
 import { DATE_MENTION_DISPLAY_PREF, DAY_START_PREF, JOURNAL_PREFS, normalizeDateMentionDisplay, type DateMentionDisplay, JOURNAL_REMIND_TIME_DEFAULT, normalizeRemindTime } from '@mindough/core';
 import { formatRemindTime } from '../components/task/RemindPanel';
 import { notifyPermission, onReminderSettings, remindersEnabled, requestNotifyPermission, setRemindersEnabled, type NotifyPermission } from '../lib/reminders';
@@ -42,11 +43,12 @@ const ArchiveImportSheet = lazy(() => import('../components/ArchiveImport').then
 import type { LocalePref } from '../lib/i18n';
 
 /**
- * 设置分成十一项（Rei 2026-10-26「设置在桌面端做成一个单独的窗口，设置窗口侧边栏：账户、外观」，补充「数据、提醒、任务」，
+ * 设置分成十二项（2026-12-13 加「使用场景」）（Rei 2026-10-26「设置在桌面端做成一个单独的窗口，设置窗口侧边栏：账户、外观」，补充「数据、提醒、任务」，
  * 又说「农历、类型、日记这三个可以放在一个」；同一天又说「这个页面的底部的关于念头团的说明，可以放在一个单独的选项卡：关于」「设置中日记单独一个tab」）：
  * - 账户：登录、同步状态、数据怎么走
  * - 外观：皮肤、语言、明暗、色彩、布局、热力图每月 1 号标记
- * - 数据：本机存储、导出、导入、从滴答清单导入、演示模式（开关、重置演示数据、清除旧演示数据）
+ * - 使用场景：全部 / 自建场景 / 演示，换、新建、改、删；重置演示数据、清除旧演示数据（Rei 2026-12-13 从「数据」挪过来，components/Scenario.tsx）
+ * - 数据：本机存储、导出、导入、从滴答清单导入
  * - 提醒：提醒通知开关（这台设备）、什么时候提醒、通知位置（app 里的提示放哪儿，只存本机，Rei 2026-11-13）
  * - 时间：一天从几点开始（Rei 2026-11-13 01:16 从「日记」挪过来，全局生效：我的一天、过期积压、日历、项目、打卡、倒数日、日记的「今天」都按它算）
  * - 系统：开机时启动、开机自启时最小化应用（这两项只在 macOS / Windows 桌面 App 有）、记住窗口大小和位置（桌面 App 三个平台）、启动时打开哪一页（都只记在本机）
@@ -56,13 +58,14 @@ import type { LocalePref } from '../lib/i18n';
  * - 日记：每天提醒写日记
  * - 关于：图标、名字、版本号、一句说明、第三方数据署名（TMDB）
  * 桌面 app（Tauri）里设置是单独的窗口（SettingsWindow，?window=settings）；Web 和手机是页面：
- * 宽屏左边一列十一项、右边内容；窄屏先列出十一项，点进去整页推入，左上角返回。
+ * 宽屏左边一列十二项、右边内容；窄屏先列出十二项，点进去整页推入，左上角返回。
  */
 type SettingsItem = { id: SettingsSection; icon: LucideIcon; label: () => string; hint: () => string };
 
 export const SETTINGS_ITEMS: SettingsItem[] = [
   { id: 'account', icon: CircleUser, label: () => tr('账户'), hint: () => tr('登录与同步') },
   { id: 'appearance', icon: Palette, label: () => tr('外观'), hint: () => tr('皮肤、语言、明暗、色彩、布局') },
+  { id: 'scenarios', icon: Layers, label: () => tr('使用场景'), hint: () => tr('只看某些项目和类型；演示也在这里') },
   { id: 'data', icon: Database, label: () => tr('数据'), hint: () => tr('导入导出、本机存储') },
   { id: 'reminders', icon: Bell, label: () => trc('设置分区', '提醒'), hint: () => tr('任务提醒的通知、通知位置') },
   { id: 'time', icon: Clock, label: () => trc('设置分区', '时间'), hint: () => tr('一天从几点开始，「今天」都按它算') },
@@ -110,6 +113,8 @@ function SectionBody({ id }: { id: SettingsSection }) {
       return <AccountSection />;
     case 'appearance':
       return <AppearanceSection />;
+    case 'scenarios':
+      return <ScenariosSection />;
     case 'data':
       return <DataSection />;
     case 'reminders':
@@ -138,7 +143,7 @@ function SectionBody({ id }: { id: SettingsSection }) {
   }
 }
 
-/** 左边那一列（宽屏页面和设置窗口共用）：↑ ↓ 在十一项之间换。名字太长就截断加省略号，整列不左右滚（Rei 2026-10-26「设置的侧边栏禁止左右滚动」）。 */
+/** 左边那一列（宽屏页面和设置窗口共用）：↑ ↓ 在十二项之间换。名字太长就截断加省略号，整列不左右滚（Rei 2026-10-26「设置的侧边栏禁止左右滚动」）。 */
 function SettingsNav({ current }: { current: SettingsSection }) {
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Home' && e.key !== 'End') return;
@@ -177,7 +182,7 @@ function SettingsNav({ current }: { current: SettingsSection }) {
 
 /**
  * 设置底部那行小字版本号（Rei 2026-11-03：macOS app 要分得出第几个 alpha）：「版本 v0.1.0-alpha.13」，网页版和非标签构建是「v0.1.0-dev+短哈希」。
- * 点一下复制完整版本（报问题时好贴）。桌面设置窗口在侧栏最下面，Web 宽屏在左边一列下面，手机在十一项列表下面。
+ * 点一下复制完整版本（报问题时好贴）。桌面设置窗口在侧栏最下面，Web 宽屏在左边一列下面，手机在十二项列表下面。
  */
 function VersionFooter() {
   const { toast } = useUi();
@@ -211,7 +216,7 @@ async function copyText(text: string) {
   }
 }
 
-/** Web 与手机的设置页。section 省略：宽屏显示上次那项，窄屏列出十一项。 */
+/** Web 与手机的设置页。section 省略：宽屏显示上次那项，窄屏列出十二项。 */
 export function SettingsPage({ section }: { section?: SettingsSection }) {
   const { layout } = useSettings();
   const narrow = layout === 'mobile';
@@ -444,7 +449,7 @@ function AppearanceSection() {
   );
 }
 
-/** 数据：本机存储、导出、导入、从滴答清单导入、演示模式（开关、重置演示数据、清除旧演示数据）。 */
+/** 数据：本机存储、导出、导入、从滴答清单导入。演示模式 2026-12-13 挪到「使用场景」。 */
 function DataSection() {
   const store = useStore();
   const [pending, setPending] = useState<number | null>(null);
@@ -472,7 +477,6 @@ function DataSection() {
         </div>
       </div>
       <ArchiveRows />
-      <DemoModeRows />
     </div>
     </>
   );
@@ -773,109 +777,6 @@ function DateDisplaySection() {
       </div>
     </Section>
   );
-}
-
-/**
- * 演示模式（Rei 2026-11-18，docs/DEMO-MODE.md）：
- * - 开关：开了换到演示库（演示库保留上次的样子，没生成过就生成），关之前弹确认。都会整页重载。
- * - 重置演示数据：只在演示模式下有，只清演示库、重新生成。生产库里原来那个「重置演示数据」（清空本机全部）去掉了。
- * - 清除旧演示数据：只在生产库、而且查到以前混进来的演示数据时有（core demo-cleanup.ts）。清完这一行就不见了。
- *   Rei 2026-11-19 定：全删，改过的也删（演示那一批写进来的都算，见 core demo-cleanup.ts）。
- */
-function DemoModeRows() {
-  const store = useStore();
-  const sync = useSyncView();
-  const { toast } = useUi();
-  const demo = isDemoMode();
-  const [offOpen, setOffOpen] = useState(false);
-  const [resetOpen, setResetOpen] = useState(false);
-  const [clearOpen, setClearOpen] = useState(false);
-  const [stamp, setStamp] = useState<string | null>(null);
-  // outbox 里演示那一批写的行：认出改过的演示行（Rei 2026-11-19「不要留」）
-  const [batch, setBatch] = useState<ReadonlySet<string>>(new Set());
-  useEffect(() => {
-    if (demo) return;
-    void store.adapter.getMeta(DEMO_STAMP_META).then(async (v) => {
-      setBatch(await demoBatchWrites(store, v));
-      setStamp(v ?? '');
-    });
-  }, [store, demo]);
-  // 只在生产库算；数据一变重算（清完就是 0，这一行跟着消失）
-  const oldRows = useMemo(() => (demo || !stamp ? 0 : oldDemoRows(store, stamp, batch).length), [store, store.version, demo, stamp, batch]);
-  return (
-    <>
-      <div className="setting">
-        <div className="setting-text">
-          <div className="setting-name">{tr('演示模式')}</div>
-          <div className="setting-hint">
-            {demo
-              ? tr('现在看到的是演示数据，可以随便改。改动只存在这台设备的演示库里，不会同步。关掉就回到你自己的数据。')
-              : tr('打开后换成一份演示数据，可以随便试。你自己的数据不受影响，演示数据也不会混进来。')}
-          </div>
-        </div>
-        <Switch label={tr('演示模式')} isSelected={demo} onChange={(on) => (on ? void switchDemoMode(store, true) : setOffOpen(true))} />
-      </div>
-      {demo && (
-        <div className="setting">
-          <div className="setting-text">
-            <div className="setting-name">{tr('重置演示数据')}</div>
-            <div className="setting-hint">{tr('清空演示库，重新生成一份演示数据。你自己的数据不受影响。')}</div>
-          </div>
-          <Button variant="danger" onPress={() => setResetOpen(true)}>
-            {tr('重置')}
-          </Button>
-        </div>
-      )}
-      {!demo && oldRows > 0 && (
-        <div className="setting">
-          <div className="setting-text">
-            <div className="setting-name">{tr('清除旧演示数据')}</div>
-            <div className="setting-hint">
-              {tr('这台设备第一次打开时生成的演示数据还混在你的数据里，一共 {n} 条，改过的也算在内。', { n: oldRows })}
-              {sync.enabled ? ` ${tr('已登录：删除会同步到你的其他设备。')}` : ''}
-            </div>
-          </div>
-          <Button variant="danger" onPress={() => setClearOpen(true)}>
-            {tr('清除')}
-          </Button>
-        </div>
-      )}
-      <DemoOffDialog isOpen={offOpen} onOpenChange={setOffOpen} store={store} />
-      <ConfirmDialog
-        isOpen={resetOpen}
-        onOpenChange={setResetOpen}
-        title={tr('重置演示数据？')}
-        message={tr('演示库里的改动都会清掉，换成一份新的演示数据。')}
-        confirmLabel={tr('重置')}
-        danger
-        onConfirm={async () => {
-          await store.adapter.clear();
-          await store.adapter.setMeta('demo_seeded', ''); // 空值 = 未生成，刷新后重新生成
-          reloadAfterReset();
-        }}
-      />
-      <ConfirmDialog
-        isOpen={clearOpen}
-        onOpenChange={setClearOpen}
-        title={tr('清除旧演示数据？')}
-        message={tr('删掉这 {n} 条旧演示数据，改过的也删。你自己建的不动。', { n: oldRows })}
-        confirmLabel={tr('清除')}
-        danger
-        onConfirm={() => {
-          const n = clearOldDemoRows(store, stamp, batch);
-          toast({ tone: 'success', message: tr('已清除 {n} 条旧演示数据', { n }) });
-        }}
-      />
-    </>
-  );
-}
-
-/** 重置演示数据之后重新载入（演示模式里）。设置窗口里点的：先让主窗口重新载入，等它生成好演示数据再载入自己，免得生成两份。 */
-function reloadAfterReset() {
-  if (isSettingsWindow() && isTauri()) {
-    relay('reload');
-    setTimeout(() => location.reload(), 1500);
-  } else location.reload();
 }
 
 /** 设置窗口里点「从滴答清单导入…」：导入窗口开在主窗口里（和菜单栏 文件 → 导入 一样）。 */

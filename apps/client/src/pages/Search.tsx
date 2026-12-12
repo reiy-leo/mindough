@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { withScenarioDefaults } from '../lib/scenario';
 import { Input, SearchField, Button as RacButton } from 'react-aria-components';
 import { Plus, Search, X } from 'lucide-react';
 import { plainTitleMarkdown } from '@mindough/core';
@@ -41,7 +42,7 @@ export function SearchPage() {
 
   const trim = q.trim();
   const createFromQuery = () => {
-    const t = store.createTask({ body_md: plainTitleMarkdown(trim) });
+    const t = store.createTask(withScenarioDefaults(store, { body_md: plainTitleMarkdown(trim) }));
     store.addToMyDay(t.id);
     ui.toast({ tone: 'success', message: tr('已新建并加入我的一天：「{trim}」', { trim: clipName(trim) }) });
     ime.reset('');

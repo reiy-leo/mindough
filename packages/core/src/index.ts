@@ -69,6 +69,7 @@ export * from './task-mention';
 export * from './date-mention';
 export * from './seed/demo';
 export * from './demo-cleanup';
+export * from './scenarios';
 export * from './sync/protocol';
 export * from './sync/engine';
 export * from './sync/memory-remote';

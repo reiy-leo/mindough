@@ -248,6 +248,72 @@ button {
   padding: 0 11px 0 9px;
   font-size: 13px;
 }
+/* 使用场景（Rei 2026-12-13，components/Scenario.tsx）：徽标改成场景切换器，写着现在的场景名，右边上下箭头。
+   演示时（.is-demo）照旧警告黄；别的场景是普通描边按钮，跟侧栏搜索框一个高度、圆角。名字靠左，长了省略。 */
+.scene-badge:not(.is-demo) {
+  border-color: var(--border);
+  background: transparent;
+  color: var(--text);
+}
+.scene-badge:not(.is-demo)[data-hovered],
+.scene-badge:not(.is-demo)[data-pressed] {
+  background: var(--surface-2);
+}
+.scene-badge:not(.is-demo) .demo-badge-icon {
+  color: var(--text-2);
+}
+.sidebar .scene-badge:not(.is-compact) {
+  justify-content: flex-start;
+}
+.scene-badge .demo-badge-text {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.sidebar .scene-badge:not(.is-compact) .demo-badge-text {
+  flex: 1 1 auto;
+  text-align: left;
+}
+.scene-badge-chevron {
+  flex: none;
+  opacity: 0.7;
+}
+.scene-badge.is-drawer {
+  max-width: calc(100% - 2 * var(--space-3));
+}
+/* 设置 → 使用场景 */
+.scene-row .setting-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.scene-current {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+}
+.scene-actions {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+  align-items: center;
+}
+.scene-foot {
+  display: flex;
+  margin-top: var(--space-3);
+}
+.scene-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.scene-switch {
+  padding: 0;
+}
 .sidebar-search {
   display: flex;
   flex: none; /* 侧栏是会滚动的竖排 flex，窗口矮时别被压扁（Material 48 高曾被压到 20） */

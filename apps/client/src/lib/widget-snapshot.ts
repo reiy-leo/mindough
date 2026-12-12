@@ -22,7 +22,7 @@ export function buildWidgetSnapshot(store: Store, now = store.now()): WidgetSnap
   // 置顶的任务也算（Rei 2026-11-08，lib/myday-items）
   const items = dayItems(store, now);
   const inDay = new Set(items.map((i) => i.task.id));
-  const due = store.activeTasks().filter((t) => dueToday(t, today) && !inDay.has(t.id));
+  const due = store.scopedTasks().filter((t) => dueToday(t, today) && !inDay.has(t.id));
   return {
     version: 1,
     at: now.toISOString(),

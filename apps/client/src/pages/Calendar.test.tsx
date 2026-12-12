@@ -19,7 +19,7 @@ const setSetting = vi.fn();
 const createDraftTask = vi.fn((input: { scheduled_date: string }) => ({ id: `draft-${input.scheduled_date}`, body_md: '', ...input }));
 const prefs = new Map<string, unknown>();
 const setPref = vi.fn((k: string, v: unknown) => void prefs.set(k, v));
-const store = { pref: (k: string) => prefs.get(k), setPref, activeTasks: () => tasks, createTask: vi.fn(), createDraftTask, version: 1, isLocked: () => false, get: () => undefined, updateTask: vi.fn() };
+const store = { pref: (k: string) => prefs.get(k), setPref, activeTasks: () => tasks, scopedTasks: () => tasks, createTask: vi.fn(), createDraftTask, version: 1, isLocked: () => false, get: () => undefined, updateTask: vi.fn() };
 vi.mock('../store/StoreProvider', () => ({ useStore: () => store, useNow: () => now }));
 vi.mock('../lib/settings', () => ({ useSettings: () => ({ settings: settings.value, set: setSetting, layout: settings.layout }) }));
 vi.mock('../lib/ui', () => ({ useUi: () => ({ openEditor, openQuickCreate, editingId: null }), useUiStable: () => ({ openEditor, openQuickCreate, editingId: null }), useIsEditing: () => false }));

@@ -15,6 +15,7 @@
  *   日历「+」的草稿同样：什么都没碰关掉直接丢；只写了字又删光、属性没动，删（已落盘，写墓碑）；改了日期等属性没写字，留下。
  *   我的一天行不算（新建时会自动放进去）。旧会话里只记了 id 没记签名的，照原来的规则（正文空就删）。
  */
+import { withScenarioDefaults } from './scenario';
 import { modeKey } from './demo-mode';
 import { formatRecurrence, newCountConfig, type NewTaskInput, type Store, type Task } from '@mindough/core';
 
@@ -115,7 +116,7 @@ export function wantsBodyFocus(id: string): boolean {
 
 /** 建一条空任务并选中（ui.openEditor），返回它。之前留着的空任务（不是这条）照规则清掉。 */
 export function createBlankTask(store: Store, openEditor: (id: string | null) => void, kind: BlankKind, categoryId: string | null = null): Task {
-  const t = store.createTask(blankInput(kind, categoryId), { joinMyDay: false });
+  const t = store.createTask(withScenarioDefaults(store, blankInput(kind, categoryId)), { joinMyDay: false });
   remember(store, t.id);
   focusReq = { id: t.id, at: Date.now() };
   openEditor(t.id);

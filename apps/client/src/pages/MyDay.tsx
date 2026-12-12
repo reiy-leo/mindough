@@ -1,4 +1,5 @@
 import { GridList, GridListItem, useDragAndDrop, Button as RacButton } from 'react-aria-components';
+import { withScenarioDefaults } from '../lib/scenario';
 import { ChevronRight, CircleCheck, EyeOff, Lightbulb, RotateCcw, Sun } from 'lucide-react';
 import { logicalToday, isPinnedEntry, myDaySections, recentlyUnlocked, reorderSection, suggestions, yesterdayUnfinished, type MyDayItem, type Task } from '@mindough/core';
 import { useNow, useStore } from '../store/StoreProvider';
@@ -41,13 +42,14 @@ export function MyDayPage() {
   const checkIns = store.list('check_in');
   // 置顶的任务每天都在，排最上面（Rei 2026-11-08，lib/myday-items）
   const items = dayItems(store, now);
-  const yesterday = yesterdayUnfinished(entries, byId, checkIns, today, now, store.pinnedAt);
+  // 使用场景（Rei 2026-12-13）：昨天没做完、建议也只列场景里的
+  const yesterday = yesterdayUnfinished(entries, byId, checkIns, today, now, store.pinnedAt).filter((t) => store.inScenario(t));
   const yIds = new Set(yesterday.map((t) => t.id));
   // 建议关着（设置 → 任务「显示建议」）就不算，连「刚解锁」也不算
   const sugg = daySuggestions(showSugg, () => {
     const derived = store.derived();
     const unlocked = recentlyUnlocked(tasks, store.blockingEdges(), derived, new Date(now.getTime() - 24 * 3600_000).toISOString());
-    return suggestions({ tasks, entries, checkIns, derived, recentlyUnlocked: unlocked, today, now, groups: store.list('group'), pinOf: store.pinnedAt }).filter((s) => !yIds.has(s.task.id));
+    return suggestions({ tasks, entries, checkIns, derived, recentlyUnlocked: unlocked, today, now, groups: store.list('group'), pinOf: store.pinnedAt }).filter((s) => !yIds.has(s.task.id) && store.inScenario(s.task));
   });
   // 标题右边「…」→「隐藏建议」：和设置里的开关是同一个；提示里说去哪儿打开，也能直接撤销
   const hideSuggestions = () => {
@@ -92,7 +94,7 @@ export function MyDayPage() {
         placeholder={tr('今天要做什么？按回车添加')}
         label={tr('添加任务到今天')}
         draftKey={draftKey('myday')}
-        create={(body) => createToday(store, body, today, { dateToday: settings.myDayDateToday })}
+        create={(body) => createToday({ createTask: (i) => store.createTask(withScenarioDefaults(store, i)), addToMyDay: (id, d) => store.addToMyDay(id, d) }, body, today, { dateToday: settings.myDayDateToday })}
         head={
           layout === 'mobile' ? (
             // 手机不放页内页头（Rei 2026-11-12 01:56）：今天的日期 + 农历放顶栏左边（09:39「顶部"我的一天"换成今天的日期（和PC端保持一致）」，

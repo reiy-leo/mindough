@@ -21,11 +21,13 @@ import { dataLabel, tr, trc } from '../lib/i18n';
 export const SEARCH_LIMIT = 20;
 
 function searchInput(store: Store) {
+  // 使用场景（Rei 2026-12-13）：任务只搜场景里的，项目只搜场景里看得见的；资料、人物、日记照旧都搜
+  const shown = store.scenarioGroupIds();
   return {
-    tasks: store.list('task'),
+    tasks: store.currentScenario() ? store.list('task').filter((t) => store.inScenario(t)) : store.list('task'),
     types: store.list('task_type'),
     people: store.list('person'),
-    groups: store.list('group'),
+    groups: shown ? store.list('group').filter((g) => shown.has(g.id)) : store.list('group'),
     taskPeople: store.list('task_person'),
     items: store.list('library_item'),
     journal: store.list('journal_post'),
@@ -45,7 +47,7 @@ export function useSearchHits(q: string): SearchHit[] {
 /** 没输入时列的「最近的任务」：没做完的最后 6 件，新的在前。 */
 export function useRecentTasks(q: string): Task[] {
   const store = useStore();
-  return useMemo(() => (q ? [] : store.tasks().filter((t) => !isFinished(t.status)).slice(-6).reverse()), [q, store, store.version]); // eslint-disable-line react-hooks/exhaustive-deps
+  return useMemo(() => (q ? [] : store.tasks().filter((t) => !isFinished(t.status) && store.inScenario(t)).slice(-6).reverse()), [q, store, store.version]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 /** 点一条结果去哪：任务开详情，人物 / 资料 / 日记 / 项目去各自的页。 */
