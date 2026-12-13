@@ -5,11 +5,11 @@
  *   （'all' 或自建场景的 id），每台设备各自选。
  * - 「演示」不是筛选，是单独的演示库：进出演示走 lib/demo-mode.ts 的 switchDemoMode（整页重载）。
  *   演示库里没有自建场景的定义，所以生产库里随时把场景名单抄一份到本机（`mindough:scenario-names`），
- *   演示里打开切换菜单也能列出来、直接切回某个场景。
+ *   演示里打开切换菜单也能列出来、直接切回某个场景。名单里带着每个场景的颜色和图标（Rei 2026-12-14），菜单照样画出来。
  * - 换场景（不含演示）不重载：Store.setScenario 换筛选，界面跟着刷新；Tauri 的设置窗口里换的，告诉主窗口（relay 'scenario'）。
  */
 import { useSyncExternalStore } from 'react';
-import { ALL_SCENARIO_ID, DEMO_SCENARIO_ID, type NewTaskInput, type Store } from '@mindough/core';
+import { ALL_SCENARIO_ID, DEFAULT_SCENARIO_ICON, DEMO_SCENARIO_ID, normalizeIconColor, normalizeScenarioIcon, scenarioColor, type NewTaskInput, type Store } from '@mindough/core';
 import { isDemoMode, switchDemoMode } from './demo-mode';
 import { onRelay, relay } from './window-relay';
 
@@ -19,6 +19,15 @@ export const SCENARIO_NAMES_KEY = 'mindough:scenario-names';
 export interface ScenarioName {
   id: string;
   name: string;
+  /** 显示的颜色（#rrggbb，没选过的已经按 id 挑好） */
+  color: string;
+  /** Lucide 图标名 */
+  icon: string;
+}
+
+/** 生产库里的场景 → 菜单要的名字、颜色、图标。 */
+function namesOf(store: Store): ScenarioName[] {
+  return store.scenarios().map((s) => ({ id: s.id, name: s.name, color: scenarioColor(s), icon: s.icon }));
 }
 
 function kv(): Storage | null {
@@ -43,7 +52,11 @@ function writeSavedScenario(id: string): void {
 export function cachedScenarioNames(): ScenarioName[] {
   try {
     const v = JSON.parse(kv()?.getItem(SCENARIO_NAMES_KEY) ?? '[]') as unknown;
-    return Array.isArray(v) ? v.filter((x): x is ScenarioName => !!x && typeof x.id === 'string' && typeof x.name === 'string') : [];
+    if (!Array.isArray(v)) return [];
+    // 老名单（2026-12-14 以前抄的）没有颜色、图标：颜色按 id 挑，图标 folder，跟生产库里的老场景一样
+    return v
+      .filter((x): x is { id: string; name: string; color?: unknown; icon?: unknown } => !!x && typeof x.id === 'string' && typeof x.name === 'string')
+      .map((x) => ({ id: x.id, name: x.name, color: normalizeIconColor(x.color) ?? scenarioColor({ id: x.id }), icon: x.icon === undefined ? DEFAULT_SCENARIO_ICON : normalizeScenarioIcon(x.icon) }));
   } catch {
     return [];
   }
@@ -51,7 +64,7 @@ export function cachedScenarioNames(): ScenarioName[] {
 
 /** 菜单、设置页列的自建场景：生产库直接读，演示里读本机抄的名单。 */
 export function listedScenarios(store: Store): ScenarioName[] {
-  return isDemoMode() ? cachedScenarioNames() : store.scenarios().map((s) => ({ id: s.id, name: s.name }));
+  return isDemoMode() ? cachedScenarioNames() : namesOf(store);
 }
 
 /** 这一页现在是哪个：'demo'、'all' 或自建场景 id（场景删了算 'all'）。 */
@@ -74,7 +87,7 @@ export function installScenario(store: Store): () => void {
   store.setScenario(savedScenarioId());
   let last = '';
   const save = () => {
-    const names = JSON.stringify(store.scenarios().map((s) => ({ id: s.id, name: s.name })));
+    const names = JSON.stringify(namesOf(store));
     if (names !== last) {
       last = names;
       kv()?.setItem(SCENARIO_NAMES_KEY, names);

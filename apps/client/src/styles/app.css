@@ -314,6 +314,43 @@ button {
 .scene-switch {
   padding: 0;
 }
+/* 场景的颜色和图标（Rei 2026-12-14）：侧栏徽标、菜单、设置行都画 IconTile；演示时徽标照旧黄色烧瓶 */
+.scene-badge-tile,
+.scene-menu-tile {
+  flex: none;
+}
+/* 菜单里的图标默认灰（.menu-item svg），方块里的要白 */
+.menu-item .scene-menu-tile > svg {
+  color: inherit;
+}
+.scene-row-main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 200px;
+}
+.scene-row-main > .icon-tile {
+  flex: none;
+}
+.scene-row-main .setting-text {
+  min-width: 0;
+}
+.scene-form-head {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+.scene-form-preview {
+  flex: none;
+}
+.scene-form-name {
+  flex: 1;
+  min-width: 0;
+}
+.scene-form .icon-picker {
+  padding: 0;
+}
 .sidebar-search {
   display: flex;
   flex: none; /* 侧栏是会滚动的竖排 flex，窗口矮时别被压扁（Material 48 高曾被压到 20） */

@@ -4,12 +4,29 @@
  *   点了出菜单：全部、自建场景、演示，最后「管理使用场景…」。演示时还是警告黄底。
  * - ScenarioSwitchDialog：每次换场景（含进出演示）都先弹它确认。菜单、设置页共用。
  * - ScenariosSection：设置 → 使用场景。列出全部 / 自建 / 演示，能换、新建、改、删；演示的「重置演示数据」「清除旧演示数据」也在这里。
+ * - 颜色和图标（Rei 2026-12-14「每个使用场景可以设置颜色和图标，像项目一样」）：自建场景在新建 / 编辑面板里选，
+ *   用项目同一套 IconStylePicker；画出来都是 IconTile（彩色方块 + 白图标）。「全部」「演示」不能改：
+ *   全部是蓝灰底 layers，演示是琥珀底 flask-conical；侧栏在演示时照旧黄底徽标、黄色烧瓶。
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Button as RacButton, Menu, MenuItem, MenuTrigger, Popover, Separator } from 'react-aria-components';
-import { Check, ChevronsUpDown, FlaskConical, Layers, Pencil, Plus, Settings2 } from 'lucide-react';
-import { ALL_SCENARIO_ID, clearOldDemoRows, DEMO_SCENARIO_ID, DEMO_STAMP_META, demoBatchWrites, oldDemoRows, type Scenario, type Store } from '@mindough/core';
+import { Check, ChevronsUpDown, FlaskConical, Pencil, Plus, Settings2 } from 'lucide-react';
+import {
+  ALL_SCENARIO_ID,
+  clearOldDemoRows,
+  DEFAULT_SCENARIO_ICON,
+  defaultIconColor,
+  DEMO_SCENARIO_ID,
+  DEMO_STAMP_META,
+  demoBatchWrites,
+  oldDemoRows,
+  scenarioColor,
+  type Scenario,
+  type Store,
+} from '@mindough/core';
 import { Button, ConfirmDialog, Field, MultiSelect, Sheet, Switch, Tip } from '../ui/primitives';
+import { IconTile } from './IconTile';
+import { IconStylePicker } from './IconStylePicker';
 import { isDemoMode } from '../lib/demo-mode';
 import { currentScenarioId, listedScenarios, switchScenario, useCurrentScenarioId } from '../lib/scenario';
 import { navigate } from '../lib/router';
@@ -26,6 +43,18 @@ export function scenarioName(store: Store, id: string): string {
   if (id === DEMO_SCENARIO_ID) return tr('演示');
   if (id === ALL_SCENARIO_ID) return tr('全部');
   return listedScenarios(store).find((s) => s.id === id)?.name ?? tr('全部');
+}
+
+/** 「全部」「演示」固定的图标和颜色（不能改，代定）：蓝灰 slate、琥珀 amber，都在色板 ICON_COLORS 里。 */
+const ALL_LOOK = { icon: 'layers', color: '#647386' };
+const DEMO_LOOK = { icon: 'flask-conical', color: '#be7a0b' };
+
+/** 场景 id → 图标和颜色（自建场景删了算「全部」）。 */
+export function scenarioLook(store: Store, id: string): { icon: string; color: string } {
+  if (id === DEMO_SCENARIO_ID) return DEMO_LOOK;
+  if (id === ALL_SCENARIO_ID) return ALL_LOOK;
+  const s = listedScenarios(store).find((x) => x.id === id);
+  return s ? { icon: s.icon, color: s.color } : ALL_LOOK;
 }
 
 /** 换场景前的确认框。target 为 null 时不显示。 */
@@ -74,7 +103,7 @@ export function ScenarioBadge({ compact = false, className = '' }: { compact?: b
   const name = scenarioName(store, current);
   const list = [{ id: ALL_SCENARIO_ID, name: tr('全部') }, ...listedScenarios(store), { id: DEMO_SCENARIO_ID, name: tr('演示') }];
   const tip = demo ? tr('演示模式下的数据只存在这台设备上，不会同步。点一下切换场景。') : tr('现在的场景：{name}。点一下切换。', { name });
-  const Icon = demo ? FlaskConical : Layers;
+  const look = scenarioLook(store, current);
   return (
     <>
       <MenuTrigger>
@@ -83,7 +112,7 @@ export function ScenarioBadge({ compact = false, className = '' }: { compact?: b
             className={`demo-badge scene-badge${demo ? ' is-demo' : ''}${compact ? ' is-compact' : ''}${className ? ` ${className}` : ''}`}
             aria-label={tr('切换场景：{name}', { name })}
           >
-            <Icon size={14} aria-hidden className="demo-badge-icon" />
+            {demo ? <FlaskConical size={14} aria-hidden className="demo-badge-icon" /> : <IconTile icon={look.icon} color={look.color} size={18} className="scene-badge-tile" />}
             {!compact && <span className="demo-badge-text">{name}</span>}
             {!compact && <ChevronsUpDown size={14} aria-hidden className="scene-badge-chevron" />}
           </RacButton>
@@ -100,7 +129,7 @@ export function ScenarioBadge({ compact = false, className = '' }: { compact?: b
           >
             {list.map((s) => (
               <MenuItem key={s.id} id={s.id} className="menu-item menu-check" textValue={s.name}>
-                {s.id === DEMO_SCENARIO_ID ? <FlaskConical size={15} aria-hidden /> : <Layers size={15} aria-hidden />}
+                <IconTile {...scenarioLook(store, s.id)} size={18} className="scene-menu-tile" />
                 <span className="menu-check-text">{s.name}</span>
                 <span className="menu-check-mark" aria-hidden>
                   {s.id === current && <Check size={15} />}
@@ -139,15 +168,18 @@ export function ScenariosSection() {
   const [editing, setEditing] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   // 自建场景：生产库读定义；演示里只有本机抄的名单（改不了，先离开演示）
-  const own = demo ? listedScenarios(store).map((s) => ({ id: s.id, name: s.name, groups: [], categories: [], ungrouped: true }) as Scenario) : store.scenarios();
-  const row = (id: string, name: string, hint: string, edit?: boolean) => (
+  const own: Scenario[] = demo ? listedScenarios(store).map((s) => ({ id: s.id, name: s.name, groups: [], categories: [], ungrouped: true, color: s.color, icon: s.icon })) : store.scenarios();
+  const row = (id: string, name: string, hint: string, look: { icon: string; color: string }, edit?: boolean) => (
     <div className="setting scene-row" key={id}>
-      <div className="setting-text">
-        <div className="setting-name">
-          {name}
-          {id === current && <span className="scene-current">{tr('正在用')}</span>}
+      <div className="scene-row-main">
+        <IconTile icon={look.icon} color={look.color} size={28} />
+        <div className="setting-text">
+          <div className="setting-name">
+            {name}
+            {id === current && <span className="scene-current">{tr('正在用')}</span>}
+          </div>
+          <div className="setting-hint">{hint}</div>
         </div>
-        <div className="setting-hint">{hint}</div>
       </div>
       <div className="scene-actions">
         {edit && (
@@ -166,9 +198,9 @@ export function ScenariosSection() {
   return (
     <>
       <div className="card settings-card">
-        {row(ALL_SCENARIO_ID, tr('全部'), tr('不筛选，显示你所有的数据。'))}
-        {own.map((s) => row(s.id, s.name, demo ? tr('离开演示后才能修改') : scenarioSummary(s), !demo))}
-        {row(DEMO_SCENARIO_ID, tr('演示'), demo ? tr('现在看到的是演示数据，可以随便改。改动只存在这台设备的演示库里，不会同步。') : tr('打开后换成一份演示数据，可以随便试。你自己的数据不受影响，演示数据也不会混进来。'))}
+        {row(ALL_SCENARIO_ID, tr('全部'), tr('不筛选，显示你所有的数据。'), ALL_LOOK)}
+        {own.map((s) => row(s.id, s.name, demo ? tr('离开演示后才能修改') : scenarioSummary(s), { icon: s.icon, color: scenarioColor(s) }, !demo))}
+        {row(DEMO_SCENARIO_ID, tr('演示'), demo ? tr('现在看到的是演示数据，可以随便改。改动只存在这台设备的演示库里，不会同步。') : tr('打开后换成一份演示数据，可以随便试。你自己的数据不受影响，演示数据也不会混进来。'), DEMO_LOOK)}
         <DemoRows />
       </div>
       {!demo && (
@@ -201,6 +233,10 @@ function ScenarioSheet({ id, onClose }: { id: string | null; onClose: () => void
   const [groups, setGroups] = useState<string[]>(cur?.groups ?? []);
   const [cats, setCats] = useState<string[]>(cur?.categories ?? []);
   const [ungrouped, setUngrouped] = useState(cur?.ungrouped ?? true);
+  // 颜色、图标同项目（ProjectSheet）：编辑时没选过颜色就是空（显示按 id 挑的，不点就不写）；新建随机给一个色板里的颜色，建好就存下
+  const [color, setColor] = useState<string | null>(cur ? cur.color : () => defaultIconColor(String(Math.random())));
+  const [icon, setIcon] = useState(cur?.icon ?? DEFAULT_SCENARIO_ICON);
+  const shownColor = color ?? scenarioColor(cur);
   const [confirmDelete, setConfirmDelete] = useState(false);
   // 选项：没归档的项目、显示着的类型；已经选了的归档项目 / 不显示的类型也列出来，免得看不见、取消不了
   const groupOptions = useMemo(
@@ -214,7 +250,7 @@ function ScenarioSheet({ id, onClose }: { id: string | null; onClose: () => void
   const ok = name.trim().length > 0;
   const save = () => {
     if (!ok) return;
-    const patch = { name, groups, categories: cats, ungrouped };
+    const patch = { name, groups, categories: cats, ungrouped, icon, ...(!cur || color !== cur.color ? { color } : {}) };
     if (id) store.updateScenario(id, patch);
     else {
       const s = store.createScenario(name, patch);
@@ -244,7 +280,11 @@ function ScenarioSheet({ id, onClose }: { id: string | null; onClose: () => void
         }
       >
         <div className="scene-form">
-          <Field label={tr('场景名称')} value={name} onChange={setName} autoFocus={!id} placeholder={tr('比如：工作')} />
+          <div className="scene-form-head">
+            <IconTile icon={icon} color={shownColor} size={40} className="scene-form-preview" />
+            <Field label={tr('场景名称')} value={name} onChange={setName} autoFocus={!id} placeholder={tr('比如：工作')} className="scene-form-name" />
+          </div>
+          <IconStylePicker color={shownColor} icon={icon} onColor={setColor} onIcon={setIcon} className="project-edit-style scene-form-style" />
           <MultiSelect label={tr('要显示的项目')} value={groups} onChange={setGroups} options={groupOptions} />
           <MultiSelect label={tr('要显示的类型')} value={cats} onChange={setCats} options={catOptions} />
           <div className="setting scene-switch">

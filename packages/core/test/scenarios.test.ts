@@ -6,7 +6,8 @@ import { Store } from '../src/store';
 import { MemoryAdapter } from '../src/storage/memory';
 import { SyncEngine } from '../src/sync/engine';
 import { MemoryRemote } from '../src/sync/memory-remote';
-import { normalizeScenarioName, parseScenario, scenarioIncludes, scenariosOf, scenarioValue, SCENARIO_PREF_PREFIX } from '../src/scenarios';
+import { DEFAULT_SCENARIO_ICON, normalizeScenarioIcon, normalizeScenarioName, parseScenario, scenarioColor, scenarioIncludes, scenariosOf, scenarioValue, SCENARIO_PREF_PREFIX } from '../src/scenarios';
+import { defaultIconColor, ICON_COLOR_HEXES } from '../src/icon-color';
 import { local } from './helpers';
 
 async function open(deviceId = 'dev1') {
@@ -30,7 +31,7 @@ describe('scenarioIncludes 规则', () => {
 describe('场景的偏好值', () => {
   it('来回不丢，名字收拾', () => {
     const v = scenarioValue({ name: '  工作 \n 日常 ', groups: ['a', 'a', 'b'], categories: [], ungrouped: false });
-    expect(parseScenario(SCENARIO_PREF_PREFIX + 'sc-1', v)).toEqual({ id: 'sc-1', name: '工作 日常', groups: ['a', 'b'], categories: [], ungrouped: false });
+    expect(parseScenario(SCENARIO_PREF_PREFIX + 'sc-1', v)).toEqual({ id: 'sc-1', name: '工作 日常', groups: ['a', 'b'], categories: [], ungrouped: false, color: null, icon: 'folder' });
   });
   it('认不出的、名字空的、key 不对的不要', () => {
     expect(parseScenario('scenario.sc-1', '{bad')).toBeNull();
@@ -52,7 +53,49 @@ describe('场景的偏好值', () => {
   });
 });
 
+describe('场景的颜色和图标', () => {
+  it('老场景没存颜色、图标：颜色按 id 挑，图标 folder', () => {
+    const s = parseScenario('scenario.sc-1', JSON.stringify({ name: 'x', groups: [], categories: [], ungrouped: true }))!;
+    expect(s.color).toBeNull();
+    expect(s.icon).toBe(DEFAULT_SCENARIO_ICON);
+    expect(DEFAULT_SCENARIO_ICON).toBe('folder');
+    expect(scenarioColor(s)).toBe(defaultIconColor('sc-1'));
+    expect(ICON_COLOR_HEXES).toContain(scenarioColor(s));
+    expect(scenarioColor({ id: 'sc-1' })).toBe(scenarioColor({ id: 'sc-1', color: null }));
+  });
+  it('存了就用存的；大写 hex 收成小写，认不出的颜色当没选', () => {
+    const v = scenarioValue({ name: 'x', groups: [], categories: [], ungrouped: true, color: '#E45D58', icon: 'briefcase' });
+    expect(JSON.parse(v)).toMatchObject({ color: '#e45d58', icon: 'briefcase' });
+    const s = parseScenario('scenario.sc-1', v)!;
+    expect(s).toMatchObject({ color: '#e45d58', icon: 'briefcase' });
+    expect(scenarioColor(s)).toBe('#e45d58');
+    expect(parseScenario('scenario.sc-1', JSON.stringify({ name: 'x', color: 'red' }))!.color).toBeNull();
+    expect('color' in JSON.parse(scenarioValue({ name: 'x', groups: [], categories: [], ungrouped: true, color: null }))).toBe(false);
+  });
+  it('图标收拾：去 lucide: 前缀，emoji、乱写、空的给 folder', () => {
+    expect(normalizeScenarioIcon('lucide:book-open')).toBe('book-open');
+    expect(normalizeScenarioIcon(' heart ')).toBe('heart');
+    expect(normalizeScenarioIcon('💼')).toBe('folder');
+    expect(normalizeScenarioIcon('Bad Name')).toBe('folder');
+    expect(normalizeScenarioIcon('')).toBe('folder');
+    expect(normalizeScenarioIcon(42)).toBe('folder');
+  });
+});
+
 describe('Store 里的场景', () => {
+  it('颜色、图标能建能改，改别的不丢；清掉颜色回到按 id 挑', async () => {
+    const store = await open();
+    const sc = store.createScenario('学习', { color: '#259d3c', icon: 'book-open' })!;
+    expect(sc).toMatchObject({ color: '#259d3c', icon: 'book-open' });
+    expect(store.updateScenario(sc.id, { name: '读书' })!).toMatchObject({ name: '读书', color: '#259d3c', icon: 'book-open' });
+    expect(store.updateScenario(sc.id, { color: '#4786ee', icon: 'star' })!).toMatchObject({ color: '#4786ee', icon: 'star' });
+    const cleared = store.updateScenario(sc.id, { color: null })!;
+    expect(cleared.color).toBeNull();
+    expect(scenarioColor(cleared)).toBe(defaultIconColor(sc.id));
+    const plain = store.createScenario('默认')!;
+    expect(plain).toMatchObject({ color: null, icon: 'folder' });
+  });
+
   it('建、改、删；删了正在用的退回全部', async () => {
     const store = await open();
     const sc = store.createScenario('工作')!;

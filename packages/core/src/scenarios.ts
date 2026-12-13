@@ -5,6 +5,9 @@
  * - 「全部」不筛选，是默认；「演示」是单独的演示库（docs/DEMO-MODE.md），都不存在这里。
  * - 自建场景一个一行同步偏好 `scenario.<场景 id>`，值是 JSON 字符串（名字、项目、类型、没项目的开关），各设备 LWW。
  *   场景 id = "sc-" + UUIDv7，按建的先后排。删场景就给那一行打墓碑。
+ * - 每个场景有颜色和图标（Rei 2026-12-14「每个使用场景可以设置颜色和图标，像项目一样」），色板、图标选择和项目同一套。
+ *   color 存 #rrggbb，没存（老场景）就按场景 id 从色板挑一个，跟没选过颜色的老项目一样（scenarioColor）；
+ *   icon 存不带前缀的 Lucide 图标名，没存或认不出就用新建项目的默认图标 folder。
  * - 现在用哪个场景只记在这台设备上（client lib/scenario.ts），Store 只认 setScenario 给的 id。
  *
  * 一件任务算不算在场景里（scenarioIncludes）：
@@ -14,6 +17,7 @@
  * 什么都没选、开关开着，就只剩没项目的任务。
  */
 import type { Pref } from './types';
+import { defaultIconColor, normalizeIconColor } from './icon-color';
 
 export const SCENARIO_PREF_PREFIX = 'scenario.';
 export const SCENARIO_ID_PREFIX = 'sc-';
@@ -22,6 +26,22 @@ export const ALL_SCENARIO_ID = 'all';
 export const DEMO_SCENARIO_ID = 'demo';
 /** 场景名最长多少字（超出截掉）。 */
 export const SCENARIO_NAME_MAX = 40;
+/** 场景没存图标时用的图标：和新建项目的默认一样。 */
+export const DEFAULT_SCENARIO_ICON = 'folder';
+
+const LUCIDE_NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+
+/** 图标名收拾：Lucide 名（不带前缀，带了 lucide: 也去掉）原样；空的、认不出的给默认 folder。 */
+export function normalizeScenarioIcon(v: unknown): string {
+  if (typeof v !== 'string') return DEFAULT_SCENARIO_ICON;
+  const s = v.trim().replace(/^lucide:/, '');
+  return LUCIDE_NAME.test(s) && s.length <= 40 ? s : DEFAULT_SCENARIO_ICON;
+}
+
+/** 场景图标的颜色：存了用存的，没存按 id 挑（同 groupColor）。 */
+export function scenarioColor(s: { id?: string; color?: string | null } | null | undefined): string {
+  return normalizeIconColor(s?.color) ?? defaultIconColor(s?.id);
+}
 
 export interface Scenario {
   id: string;
@@ -32,6 +52,10 @@ export interface Scenario {
   categories: string[];
   /** 显示没项目的任务（默认开） */
   ungrouped: boolean;
+  /** 颜色 #rrggbb；null = 没选过，显示时按 id 挑（scenarioColor） */
+  color: string | null;
+  /** Lucide 图标名（不带前缀），默认 folder */
+  icon: string;
 }
 
 export type ScenarioPatch = Partial<Omit<Scenario, 'id'>>;
@@ -60,12 +84,20 @@ export function parseScenario(key: string, value: unknown): Scenario | null {
   const o = v as Record<string, unknown>;
   const name = typeof o.name === 'string' ? normalizeScenarioName(o.name) : '';
   if (!name) return null;
-  return { id, name, groups: ids(o.groups), categories: ids(o.categories), ungrouped: o.ungrouped !== false };
+  return { id, name, groups: ids(o.groups), categories: ids(o.categories), ungrouped: o.ungrouped !== false, color: normalizeIconColor(o.color), icon: normalizeScenarioIcon(o.icon) };
 }
 
-/** 场景 → 偏好值（JSON 字符串，不含 id）。 */
-export function scenarioValue(s: Omit<Scenario, 'id'>): string {
-  return JSON.stringify({ name: normalizeScenarioName(s.name), groups: ids(s.groups), categories: ids(s.categories), ungrouped: s.ungrouped !== false });
+/** 场景 → 偏好值（JSON 字符串，不含 id）。颜色没选过就不写 color，图标总写。 */
+export function scenarioValue(s: Omit<Scenario, 'id' | 'color' | 'icon'> & { color?: string | null; icon?: string | null }): string {
+  const color = normalizeIconColor(s.color);
+  return JSON.stringify({
+    name: normalizeScenarioName(s.name),
+    groups: ids(s.groups),
+    categories: ids(s.categories),
+    ungrouped: s.ungrouped !== false,
+    ...(color ? { color } : {}),
+    icon: normalizeScenarioIcon(s.icon),
+  });
 }
 
 /** 偏好表里的全部自建场景，按建的先后（id 是 UUIDv7，按字符串排就是先后）。 */

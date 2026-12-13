@@ -3266,7 +3266,7 @@ export class Store {
     return row ? parseScenario(row.key, row.value) : null;
   }
 
-  /** 新建场景，返回它（名字空返回 null）。默认什么都不选、显示没项目的任务。 */
+  /** 新建场景，返回它（名字空返回 null）。默认什么都不选、显示没项目的任务；颜色不给就按 id 挑，图标默认 folder。 */
   createScenario(name: string, init: ScenarioPatch = {}): Scenario | null {
     const n = normalizeScenarioName(name);
     if (!n) return null;
@@ -3275,7 +3275,7 @@ export class Store {
     return this.scenarioById(id);
   }
 
-  /** 改场景（名字、项目、类型、开关）；名字改成空的不改名。 */
+  /** 改场景（名字、项目、类型、开关、颜色、图标）；名字改成空的不改名。 */
   updateScenario(id: string, patch: ScenarioPatch): Scenario | null {
     const cur = this.scenarioById(id);
     if (!cur) return null;

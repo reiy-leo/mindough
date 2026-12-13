@@ -106,6 +106,8 @@ import {
   FlowerIcon,
   Flower2Icon,
   FolderIcon,
+  FlaskConicalIcon,
+  LayersIcon,
   FolderGit2Icon,
   FootprintsIcon,
   FuelIcon,
@@ -306,6 +308,9 @@ import { createElement, type ComponentType } from 'react';
  */
 export const TYPE_ICONS: Record<string, LucideIcon> = {
   folder: FolderIcon,
+  // 不在图标选择里：使用场景「全部」「演示」的固定图标（components/Scenario.tsx）
+  layers: LayersIcon,
+  'flask-conical': FlaskConicalIcon,
   star: StarIcon,
   heart: HeartIcon,
   bookmark: BookmarkIcon,

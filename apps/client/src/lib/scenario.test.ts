@@ -4,12 +4,12 @@
  * 我的一天只留场景里的、新建任务的默认去处。
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { MemoryAdapter, Store } from '@mindough/core';
+import { MemoryAdapter, scenarioColor, Store } from '@mindough/core';
 
 const demo = vi.hoisted(() => ({ on: false, switchDemoMode: vi.fn(async () => {}) }));
 vi.mock('./demo-mode', () => ({ isDemoMode: () => demo.on, switchDemoMode: demo.switchDemoMode }));
 
-import { cachedScenarioNames, currentScenarioId, installScenario, savedScenarioId, SCENARIO_KEY, switchScenario, withScenarioDefaults } from './scenario';
+import { cachedScenarioNames, currentScenarioId, installScenario, savedScenarioId, SCENARIO_KEY, SCENARIO_NAMES_KEY, switchScenario, withScenarioDefaults } from './scenario';
 import { dayItems } from './myday-items';
 
 async function setup() {
@@ -31,7 +31,7 @@ describe('使用场景（本机）', () => {
     localStorage.setItem(SCENARIO_KEY, sc.id);
     const off = installScenario(store);
     expect(currentScenarioId(store)).toBe(sc.id);
-    expect(cachedScenarioNames()).toEqual([{ id: sc.id, name: '工作' }]);
+    expect(cachedScenarioNames()).toEqual([{ id: sc.id, name: '工作', color: scenarioColor(sc), icon: 'folder' }]);
     store.updateScenario(sc.id, { name: '上班' });
     expect(cachedScenarioNames()[0]!.name).toBe('上班');
     await switchScenario(store, 'all');
@@ -39,6 +39,21 @@ describe('使用场景（本机）', () => {
     expect(savedScenarioId()).toBe('all');
     expect(demo.switchDemoMode).not.toHaveBeenCalled();
     off();
+  });
+
+  it('名单带颜色、图标；改了跟着抄；老名单没有的按 id 补默认', async () => {
+    const { store } = await setup();
+    const sc = store.createScenario('学习', { color: '#259d3c', icon: 'book-open' })!;
+    const off = installScenario(store);
+    expect(cachedScenarioNames()).toEqual([{ id: sc.id, name: '学习', color: '#259d3c', icon: 'book-open' }]);
+    store.updateScenario(sc.id, { color: '#4786ee', icon: 'star' });
+    expect(cachedScenarioNames()[0]).toMatchObject({ color: '#4786ee', icon: 'star' });
+    off();
+    localStorage.setItem(SCENARIO_NAMES_KEY, JSON.stringify([{ id: 'sc-old', name: '老的' }, { id: 'sc-bad', name: '乱', color: 'red', icon: 'Not An Icon' }]));
+    expect(cachedScenarioNames()).toEqual([
+      { id: 'sc-old', name: '老的', color: scenarioColor({ id: 'sc-old' }), icon: 'folder' },
+      { id: 'sc-bad', name: '乱', color: scenarioColor({ id: 'sc-bad' }), icon: 'folder' },
+    ]);
   });
 
   it('进演示、出演示都走 switchDemoMode；出演示前记下要回到哪个', async () => {
