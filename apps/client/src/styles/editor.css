@@ -771,7 +771,9 @@
 }
 
 /* ───────── 高亮（Rei 2026-11-20「固定几种light dark theme都适合的颜色，可以参考Notion的颜色」）───────── */
-/* 九种颜色照 Notion 的背景色：亮色用 Notion 的浅底，暗色用 Notion 深色模式的暗底；字还是正文色。三种皮肤、素净档都一样，不用 color-mix()。
+/* 九种颜色照 Notion 的背景色：亮色用 Notion 的浅底，暗色用 Notion 深色模式的暗底。三种皮肤、素净档都一样，不用 color-mix()。
+   字色跟着底色（Rei 2026-12-14「highlight的字体颜色也要匹配背景，和blockquote类似效果」）：和带颜色的引用用同一组 --qt-*，
+   亮色是同色系的深色，暗色是同色系的浅色；规则写在下面引用那一节后面（--qt-* 在那里定义）。
    编辑器（mark.md-highlight）和只读 Markdown（.md mark，含存成 <mark data-color> 的）共用。 */
 :root {
   --hl-gray: #f1f1ef;
@@ -800,7 +802,7 @@
   padding: 0 1px;
   border-radius: 3px;
   background: var(--hl-yellow);
-  color: inherit;
+  color: var(--qt-yellow);
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
@@ -884,6 +886,38 @@
 .md blockquote[data-color='pink'] { border-left-color: var(--qc-pink); background: var(--hl-pink); color: var(--qt-pink); }
 .md blockquote[data-color='red'] { border-left-color: var(--qc-red); background: var(--hl-red); color: var(--qt-red); }
 /* 引用里的高亮和底同色时看不出来：不处理，Notion 也是这样 */
+
+/* 高亮的字色：和同色引用的字一样（--qt-*）。没写颜色的 <mark> 当黄色。在带颜色的引用里，高亮用自己的字色。 */
+:is(.ProseMirror, .md) mark[data-color='gray'] { color: var(--qt-gray); }
+:is(.ProseMirror, .md) mark[data-color='brown'] { color: var(--qt-brown); }
+:is(.ProseMirror, .md) mark[data-color='orange'] { color: var(--qt-orange); }
+:is(.ProseMirror, .md) mark[data-color='yellow'] { color: var(--qt-yellow); }
+:is(.ProseMirror, .md) mark[data-color='green'] { color: var(--qt-green); }
+:is(.ProseMirror, .md) mark[data-color='blue'] { color: var(--qt-blue); }
+:is(.ProseMirror, .md) mark[data-color='purple'] { color: var(--qt-purple); }
+:is(.ProseMirror, .md) mark[data-color='pink'] { color: var(--qt-pink); }
+:is(.ProseMirror, .md) mark[data-color='red'] { color: var(--qt-red); }
+/* 高亮里的链接：强调色压在暗色高亮上对比度只有 2.6–3.5，改成跟高亮同一个字色、常带下划线，靠下划线认出是链接。
+   网络图片的占位文字同理。只读显示是 <mark><a>，编辑器里链接在外面、是 <a><mark>，两种都要写。 */
+:is(.ProseMirror, .md) mark a[href]:not(.task-mention),
+:is(.ProseMirror, .md) mark .md-remote-image {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: currentColor;
+  text-underline-offset: 0.18em;
+}
+:is(.ProseMirror, .md) a[href]:not(.task-mention) > mark {
+  text-decoration: underline;
+  text-decoration-color: currentColor;
+  text-underline-offset: 0.18em;
+}
+/* 高亮里的日期胶囊、任务胶囊：它们的底是半透明强调色，叠在高亮底上会变暗、字看不清；
+   先垫一层不透明的卡片色（--surface），再叠原来的淡底，和在普通正文里看着一样。行内代码照旧是自己的灰底，字跟着高亮色，不用改。 */
+:is(.ProseMirror, .md) mark .date-mention,
+:is(.ProseMirror, .md) mark .task-mention {
+  background-color: var(--surface);
+  background-image: linear-gradient(var(--accent-soft), var(--accent-soft));
+}
 
 /* 编辑器里点竖条换色：点击区比竖条宽（往外那一截靠 ::before 接住点击，位置和 quote-color.ts 的 barHitZone 对应）。
    电脑：竖条外沿往外 4px、往里 12px；手机（粗指针）：往外 12px、往里 16px，左内边距加到 14px，免得点不到第一个字。 */
