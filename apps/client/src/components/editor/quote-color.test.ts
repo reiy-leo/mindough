@@ -1,5 +1,8 @@
 // @vitest-environment happy-dom
 /** 引用块换颜色（Rei 2026-11-22）：markdown 往返、不该认的不认、换色一步撤销、点竖条、只读显示。 */
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { undo } from '@tiptap/pm/history';
 import type { EditorView } from '@tiptap/pm/view';
@@ -166,5 +169,29 @@ describe('引用块颜色：只读显示', () => {
 
   it('不认识的颜色不加 data-color', () => {
     expect(markdownHtml('> <!-- color: teal -->\n> 字\n')).not.toContain('data-color');
+  });
+});
+
+describe('带颜色的引用里的链接和胶囊（样式）', () => {
+  const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../../styles/editor.css'), 'utf8') // happy-dom 换了全局 URL，不用 new URL;
+  const rule = (head: RegExp) => css.match(new RegExp(`${head.source}[^{]*\\{[^}]*\\}`))?.[0] ?? '';
+
+  it('链接跟引用同一个字色、常带下划线，网络图片占位也一样', () => {
+    const link = rule(/\.md blockquote\[data-color\] a\[href\]:not\(\.task-mention\),\s*\n\.md blockquote\[data-color\] \.md-remote-image/);
+    expect(link).toMatch(/color: inherit/);
+    expect(link).toMatch(/text-decoration: underline;/);
+    expect(link).toMatch(/text-decoration-color: currentColor/);
+  });
+
+  it('只管带颜色的引用：没颜色的引用里的链接不改', () => {
+    expect(css).not.toMatch(/\.md blockquote a\[href\]/);
+    expect(css).not.toMatch(/\.md blockquote:not\(\[data-color\]\) a/);
+  });
+
+  it('日期胶囊、任务胶囊垫不透明卡片色再叠淡底', () => {
+    const chip = rule(/\.md blockquote\[data-color\] \.date-mention,\s*\n\.md blockquote\[data-color\] \.task-mention/);
+    expect(chip).toMatch(/background-color: var\(--surface\)/);
+    expect(chip).toMatch(/background-image: linear-gradient\(var\(--accent-soft\), var\(--accent-soft\)\)/);
+    expect(chip).not.toMatch(/color-mix\(/);
   });
 });
