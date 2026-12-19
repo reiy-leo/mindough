@@ -51,7 +51,11 @@ export interface SyncEngineOptions {
   onError?: (err: unknown) => void;
   /** 每轮推送前调用（客户端在这里把离线时存成 data: 的图片传上 R2，行就小了）。出错不挡同步。 */
   beforePush?: () => Promise<void>;
+  /** 同步失败后隔多久自动再试（毫秒），第 n 次失败用第 n 个，用完了一直用最后一个。默认 5 秒、15 秒、45 秒、60 秒。空数组 = 不自动重试。 */
+  retryDelaysMs?: readonly number[];
 }
+
+export const DEFAULT_RETRY_DELAYS_MS: readonly number[] = [5_000, 15_000, 45_000, 60_000];
 
 /** 云端单行上限 2 MB（apps/server sync.ts MAX_ROW_BYTES），留点余量。超过的行先扣下不推，不挡别的行。 */
 export const MAX_PUSH_ROW_CHARS = 2 * 1024 * 1024 - 1024;
@@ -102,6 +106,11 @@ export class SyncEngine {
   private running: Promise<void> | null = null;
   private again = false;
   private timer: Timer | null = null;
+  /** 失败后自动重试的计时器；任何一次同步开始时清掉，失败了再排下一次。 */
+  private retryTimer: Timer | null = null;
+  /** 连着失败了几次（成功清零），决定下次隔多久。 */
+  private failures = 0;
+  private readonly retryDelays: readonly number[];
   private unsub: (() => void) | null = null;
   private stopped = false;
   private readonly timers: Timers;
@@ -116,6 +125,24 @@ export class SyncEngine {
     this.timers = opts.timers ?? defaultTimers;
     this.debounceMs = opts.debounceMs ?? 1500;
     this.now = opts.now ?? (() => new Date());
+    this.retryDelays = opts.retryDelaysMs ?? DEFAULT_RETRY_DELAYS_MS;
+  }
+
+  private clearRetry() {
+    if (this.retryTimer !== null) this.timers.clear(this.retryTimer);
+    this.retryTimer = null;
+  }
+
+  /** 失败后排一次自动重试：5 秒、15 秒、45 秒，之后每 60 秒。要重新登录的不重试（再试也是被拒）。 */
+  private scheduleRetry(needsLogin: boolean) {
+    this.clearRetry();
+    if (this.stopped || needsLogin || !this.retryDelays.length) return;
+    const ms = this.retryDelays[Math.min(this.failures, this.retryDelays.length - 1)]!;
+    this.failures++;
+    this.retryTimer = this.timers.set(() => {
+      this.retryTimer = null;
+      void this.syncNow();
+    }, ms);
   }
 
   private key(k: string) {
@@ -154,6 +181,7 @@ export class SyncEngine {
     this.unsub = null;
     if (this.timer !== null) this.timers.clear(this.timer);
     this.timer = null;
+    this.clearRetry();
     await this.running?.catch(() => {});
   }
 
@@ -167,15 +195,22 @@ export class SyncEngine {
     }, ms);
   }
 
-  /** 立即同步（推 + 拉）。正在同步时排一次，跑完再来一轮。永不抛错，结果在 status 里。 */
+  /**
+   * 立即同步（推 + 拉）。正在同步时排一次，跑完再来一轮。永不抛错，结果在 status 里。
+   * 一轮里每个请求都有超时（客户端 lib/net.ts），所以在途的这一轮总会结束，不会挡住后面的同步。
+   * 失败了自动排重试（scheduleRetry）；定时、回到前台、联网触发的同步来了，就顶掉排着的重试，不会多跑一轮。
+   */
   syncNow(): Promise<void> {
     if (this.stopped) return Promise.resolve();
     if (this.running) {
       this.again = true;
       return this.running;
     }
+    this.clearRetry();
     this.running = (async () => {
+      let failed: { needsLogin: boolean } | null = null;
       do {
+        failed = null;
         this.again = false;
         this.set({ phase: 'syncing' });
         try {
@@ -188,13 +223,16 @@ export class SyncEngine {
               ? { phase: 'error', lastSyncedAt: at, error: tr('其余已同步；有 {n} 条内容超过 2 MB（多半是没上传的大图），先留在这台设备上', { n }), needsLogin: false }
               : { phase: 'idle', lastSyncedAt: at, error: null, needsLogin: false },
           );
+          this.failures = 0;
         } catch (e) {
           const d = describeSyncError(e);
           this.set({ phase: d.offline ? 'offline' : 'error', error: d.offline ? null : d.text, needsLogin: d.needsLogin });
           if (!d.offline) this.opts.onError?.(e);
           this.again = false;
+          failed = { needsLogin: d.needsLogin };
         }
       } while (this.again && !this.stopped);
+      if (failed) this.scheduleRetry(failed.needsLogin);
     })().finally(() => {
       this.running = null;
     });

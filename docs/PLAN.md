@@ -66,6 +66,7 @@ Rei 的要求：“确实是 SQLite，但有数据写入时能自动同步给其
   3. 按 LWW 合并云端，把本机比云端新的行都推上去，本机数据不会丢。
   4. 之后只同步增量。
 - 什么时候同步：刚登录时；本机写入后（防抖）；窗口获得焦点或回到前台时；联网时；在前台时每 60 秒一次。都在后台跑，界面从不等它；离线照常用，联网后自动补上。
+- 连不上时：每个请求 20 秒没响应就算网络不通，不会一直卡在「正在同步」；失败后隔 5 秒、15 秒、45 秒、之后每 60 秒自动再试，成功了从头算。Android / iOS app 的同步和账户请求由原生网络发，不经过 WebView。见下面「同步连不上：超时、自动重试、手机走原生网络」。
 - 退出登录：只停同步，本机数据原样留着。
 - 演示模式（Rei 2026-11-18，docs/DEMO-MODE.md）：演示数据放在单独的演示库，生产库不再生成演示数据，演示模式下完全不同步。「重置演示数据」只在演示模式里有，只清演示库；原来生产库里那个（清空本机全部）去掉了。上面第 2 步只对老设备还有用。
 - 使用场景（Rei 2026-12-13，docs/SCENARIOS.md）：场景是生产库那一份数据的筛选，场景定义存同步偏好 `scenario.<id>`（JSON 字符串，行级 LWW，不加表、不迁移，Worker 不用改）；场景的颜色、图标也在这个 JSON 里（`color`、`icon`，老场景没有就按 id 挑色、用 folder）。现在用哪个只记本机。演示还是单独的库，算场景列表里的一项。跨项目的列表从 `store.scopedTasks()` 取，提醒仍用 `activeTasks()`。
@@ -103,7 +104,7 @@ Rei：「settings中的这个google登录写清楚数据流向，先经过worker
 
 ### 原生端登录（Tauri）
 - 「用 Google 登录」→ app 生成 verifier，用系统浏览器打开 `/auth/login?native=1&challenge=base64url(SHA-256(verifier))` → Google → Worker 发一次性登录码，结果页（“已登录，回到 Mindough 继续”）跳回 `mindough://auth?code=…` → app `POST /auth/exchange { code, verifier }` 换成会话（30 天），存本机，之后请求带 `Authorization: Bearer`。别的 app 就算截到 deep link，没有 verifier 也换不走；码只能用一次。
-- Tauri 插件：opener（系统浏览器）、deep-link（`mindough://`，桌面与移动端都注册）、桌面端 single-instance（带 deep-link 特性：Windows / Linux 再开一个进程时把链接交给已开着的窗口）。Worker 给 `tauri://localhost`、`http(s)://tauri.localhost` 开 CORS。
+- Tauri 插件：opener（系统浏览器）、deep-link（`mindough://`，桌面与移动端都注册）、桌面端 single-instance（带 deep-link 特性：Windows / Linux 再开一个进程时把链接交给已开着的窗口）、手机端 http（换会话、查账户、同步都用原生网络发，见「同步连不上」一节）。Worker 给 `tauri://localhost`、`http(s)://tauri.localhost` 开 CORS。
 - 状态：代码写完了，`cargo check`（Linux）能过，Worker 端有单测；**还没在真机上试过**（要打包安装后点一次登录）。`rust-ini` 锁在 0.21.1（0.21.3 给 `ParseOption` 加了字段，deep-link 2.6.2 编译不过）。
 
 ### 图片（R2）
@@ -2568,3 +2569,21 @@ Rei 2026-11-13 08:38：「错过的倒数日不要直接设置成"已完成"」�
 - 新 `lib/doable-items.ts` 的 `doableTasks(store, now)`：过期积压页和侧栏数字都用它（`store.overdueBacklog(now, logicalToday(now))`），所以数字就是页上分段里的条数：当前使用场景里的、不在归档项目里的、没做完没关闭的、只做一次的、已经过期的，今天按「一天从几点开始」算。
 - `App.tsx` 的 `navBadge` 加一支 `doable → doableCount`，电脑侧栏、中等宽度的图标栏、手机抽屉侧栏共用；0 不显示，和另外两个一样。
 - 测试：client `lib/doable-items.test.ts` 4 例（做完、关闭、没到期的不算且数字等于分段条数；归档项目；跟着使用场景；一天从 4 点开始）。截图 `work/doable-badge/`（三皮肤亮色，电脑 1366 和手机 390 抽屉，用演示库核数字等于页上条数）。
+
+### 同步连不上：超时、自动重试、手机走原生网络
+- 现象：小米手机（Android 15）上同步时常连不上，Mac 正常。Worker 日志里，失败的那几次 OPTIONS 预检到了（204），紧跟着真正的 `GET /api/me` 或 `POST /api/sync/token` 没到。这时 fetch 既不成功也不报错，一直挂着：账户检查停在「加载中」，同步停在「正在同步」，后面的同步全跟着等这一轮，只能杀掉 app 重开。
+- 超时（`apps/client/src/lib/net.ts` 的 `withTimeout`）：发往自家服务器的请求（`/api/me`、`/api/sync/token`、`/api/sync/push`、`/api/sync/pull`、退出登录、原生端换会话）20 秒内要收到响应头；读响应体时，20 秒没来新数据也算失败。大的拉取页只要数据一直在来，就不会被打断。计时用 AbortController 加 setTimeout，没用 `AbortSignal.timeout`，老版本 WebView 没有它。超时按网络错误算：同步报「网络不通」（`SyncHttpError` 状态码 0），状态显示「离线，联网后自动同步」；账户检查算离线。
+- 在途的那一轮：引擎同一时间只跑一轮，跑的时候再触发只排队。以前请求挂住，这一轮就永远不结束，后面的同步全被挡住。现在每个请求最多等 20 秒，这一轮总会结束，状态跟着复原。
+- 自动重试（core `SyncEngine`，`retryDelaysMs`，默认 `DEFAULT_RETRY_DELAYS_MS`）：同步失败后隔 5 秒、15 秒、45 秒再试，之后每 60 秒一次；成功一次就从 5 秒重新算。要重新登录的（401 未登录、403 无权限）不重试，再试也是被拒。每 60 秒的定时、回到前台、联网这几种触发照旧，任何一次同步开始时都会清掉排着的重试，失败了再排下一档，所以不会多跑一轮。退出登录时清掉。
+- 账户也重试（`lib/account.ts`）：还没确认登录、又查不到（离线或超时）时，按同样的间隔再查；回到前台、窗口获得焦点时也再查。以前只等系统的「联网」事件，手机上网络一直算「在线」，这个事件不会来，同步就一直不开始。
+- 手机走原生网络（`lib/net.ts` 的 `apiFetch`）：Android 和 iOS app 里，发往 `https://app.mindough.rei8t.dev` 的请求改用 `@tauri-apps/plugin-http`，由 Rust（reqwest）发，不经过 WebView，也就没有跨域预检；超时同样套在外面。别的地址、桌面 app、网页照旧用浏览器的 fetch。
+  - Rust：`tauri-plugin-http` 只在 Android / iOS 编进去（`Cargo.toml` 按目标平台加依赖），`lib.rs` 里 `#[cfg(mobile)]` 注册。Rust 和 JS 两边都锁在 2.9：2.10 要 tauri 2.13，会把 tauri、wry、webkit2gtk 一起升上去。
+  - 权限：`src-tauri/capabilities/mobile.json`，只在 android、iOS 生效，`http:default` 只放 `https://app.mindough.rei8t.dev/*`。同步凭据里的 `url` 是 Worker 按请求的域名拼的，也落在这个地址下。老域名 `mindough.rei8t.dev` 没放：客户端不往那里发 API 请求。
+  - 鉴权不变：请求照样带 `Authorization: Bearer <会话>`（`authInit`）和 `credentials: 'omit'`，插件把头原样交给 reqwest。Rust 发的请求也带 `Origin: http://tauri.localhost`，Worker 只按它加 CORS 头，不靠它拦请求，所以 Worker 不用改。
+  - CSP 不用改：插件经 Tauri 的 IPC 通信（`ipc:`、`http://ipc.localhost`），`connect-src` 里本来就有。
+  - 没走原生的：R2 图片和附件用 `<img>` 或下载链接打开，不走这条；附件上传、在线找资料、高德、日历订阅还是 WebView 的 fetch。
+  - 插件没加载上（理论上不会，前端和插件打在同一个包里）时退回 WebView 的 fetch，控制台记一条。
+- 生效：网页版部署后就有超时和重试。手机走原生网络要打新的 Android 包，桌面要等下个版本才有超时和重试。
+- 代定：桌面先不切原生网络（Mac、Windows 没出过这个问题，切了要多编一份 reqwest 进桌面包）；iOS 跟 Android 一起切（同一份代码，没在真机试过）；20 秒、5 / 15 / 45 / 60 秒这组数。
+- 测试：core `sync-retry.test.ts`（退避间隔、成功清零、外部触发顶掉排着的重试、401 不重试、stop 清掉、在途一轮卡住时不另开一轮），client `net.test.ts`（假 fetch 永不返回 + 假计时器：20 秒超时并 abort、响应体停住也超时、一直来数据不超时、凭据 / 推拉 / `/api/me` 卡住报网络不通或离线、引擎卡住 20 秒后变离线、5 秒后自动重试成功；网页用浏览器 fetch）。
+

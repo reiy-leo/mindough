@@ -7,6 +7,9 @@
  * - 每次同步成功后，空下来时把旧的 data: 图片搬几张到 R2（lib/data-image-migrate.ts），搬成了再同步一次推上去。
  *
  * Web 与原生端只差在凭据怎么取（authInit）和基址（API_BASE），引擎同一份。
+ *
+ * 网络（lib/net.ts）：每个请求 20 秒没响应就算「网络不通」，不会一直卡住；Android / iOS app 的请求由原生网络发，
+ * 不经过 WebView。失败后引擎按 5 秒、15 秒、45 秒、之后每 60 秒自动重试，成功后从头算。
  */
 import { DataImageMigrator, scheduleMigration } from './data-image-migrate';
 import { useSyncExternalStore } from 'react';
@@ -15,6 +18,7 @@ import { API_BASE, authInit, getAccount, statusZh, subscribeAccount } from './ac
 
 import { tr } from './i18n';
 import { setCloudStorage } from './cloud';
+import { NET_TIMEOUT_MS, apiFetch, withTimeout } from './net';
 const INTERVAL_MS = 60_000;
 
 async function readError(res: Response): Promise<string> {
@@ -30,7 +34,11 @@ async function readError(res: Response): Promise<string> {
 /** 取同步凭据；快过期（2 分钟内）就重新取。 */
 export class TokenSource {
   private cached: SyncToken | null = null;
-  constructor(private readonly fetcher: typeof fetch = (...a) => fetch(...a)) {}
+  private readonly fetcher: typeof fetch;
+  /** fetcher 默认是 apiFetch（手机 app 走原生）；不管传什么都套上超时。 */
+  constructor(fetcher: typeof fetch = apiFetch, timeoutMs = NET_TIMEOUT_MS) {
+    this.fetcher = withTimeout(fetcher, timeoutMs);
+  }
 
   async get(force = false): Promise<SyncToken> {
     const exp = this.cached?.expires_at ? new Date(this.cached.expires_at).getTime() : 0;
@@ -52,8 +60,9 @@ export class TokenSource {
   }
 }
 
-/** HTTP 传输层：凭据被拒（401）时重新取一次再试。 */
-export function httpTransport(tokens: TokenSource, fetcher: typeof fetch = (...a) => fetch(...a)): SyncTransport {
+/** HTTP 传输层：凭据被拒（401）时重新取一次再试。请求 20 秒没响应算网络不通。 */
+export function httpTransport(tokens: TokenSource, rawFetcher: typeof fetch = apiFetch, timeoutMs = NET_TIMEOUT_MS): SyncTransport {
+  const fetcher = withTimeout(rawFetcher, timeoutMs);
   async function call<T>(path: 'push' | 'pull', body: unknown, retried = false): Promise<T> {
     const t = await tokens.get(retried);
     let res: Response;

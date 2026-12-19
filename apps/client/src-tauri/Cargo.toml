@@ -34,6 +34,11 @@ serde_json = "1"
 # 本地 SQLite：bundled 自带 SQLite 源码，各平台（含 iOS / Android）不依赖系统库
 rusqlite = { version = "0.32", features = ["bundled"] }
 
+# 手机端（Android / iOS）：同步和账户请求由 Rust（reqwest）发，不经过 WebView，没有跨域预检（前端 src/lib/net.ts）。
+# 桌面不装，网页和桌面照旧用 WebView 的 fetch；权限只放 app.mindough.rei8t.dev（capabilities/mobile.json）
+[target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
+tauri-plugin-http = "~2.9"
+
 # 桌面端：deep link 打开时交给已经开着的那个窗口（Windows / Linux 会新起进程带上链接）
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }

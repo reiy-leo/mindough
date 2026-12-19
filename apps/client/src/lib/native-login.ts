@@ -11,6 +11,7 @@ import { enqueueDeepLink, parseDeepLink } from './deeplink';
 import { API_BASE, refreshAccount, setNativeSession, showLoginError } from './account';
 import { isTauri } from '../store/sqlite-tauri';
 import { openExternal } from './external';
+import { timedApiFetch } from './net';
 
 const VERIFIER_KEY = 'mindough:login_verifier';
 
@@ -33,7 +34,7 @@ export async function startNativeLogin(): Promise<void> {
 }
 
 /** 处理一个 deep link；不是登录回调就返回 false。 */
-export async function handleDeepLink(raw: string, fetcher: typeof fetch = (...a) => fetch(...a)): Promise<boolean> {
+export async function handleDeepLink(raw: string, fetcher: typeof fetch = timedApiFetch): Promise<boolean> {
   let url: URL;
   try {
     url = new URL(raw);

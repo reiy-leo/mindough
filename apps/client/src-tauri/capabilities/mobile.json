@@ -1,0 +1,22 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "mobile",
+  "description": "只在手机的权限：同步和账户请求用原生网络发（tauri-plugin-http，前端 src/lib/net.ts），只许发到 app.mindough.rei8t.dev",
+  "platforms": [
+    "android",
+    "iOS"
+  ],
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    {
+      "identifier": "http:default",
+      "allow": [
+        {
+          "url": "https://app.mindough.rei8t.dev/*"
+        }
+      ]
+    }
+  ]
+}

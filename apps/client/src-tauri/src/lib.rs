@@ -53,6 +53,12 @@ pub fn run() {
         });
     }
 
+    // 手机端：同步和账户请求走原生网络（前端 src/lib/net.ts），权限见 capabilities/mobile.json
+    #[cfg(mobile)]
+    {
+        builder = builder.plugin(tauri_plugin_http::init());
+    }
+
     builder
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_opener::init())

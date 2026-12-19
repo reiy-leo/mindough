@@ -12,6 +12,7 @@ import { isTauri } from '../store/sqlite-tauri';
 
 import { tr } from './i18n';
 import { SERVER_ORIGIN } from './origins';
+import { NET_TIMEOUT_MS, apiFetch, retryDelay, withTimeout } from './net';
 /** 线上 Worker（地址写在 lib/origins.ts）。 */
 export { SERVER_ORIGIN };
 
@@ -109,9 +110,11 @@ export function useLoginError(): string | null {
 }
 
 // ───── 账户状态 ─────
-export async function fetchAccount(fetcher: typeof fetch = fetch): Promise<AccountState> {
+/** 查 /api/me。20 秒没响应算离线（lib/net.ts），不会一直停在「加载中」。 */
+export async function fetchAccount(rawFetcher: typeof fetch = apiFetch, timeoutMs = NET_TIMEOUT_MS): Promise<AccountState> {
   if (isTauri() && !nativeSession()) return { status: 'out' };
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return { status: 'offline' };
+  const fetcher = withTimeout(rawFetcher, timeoutMs);
   try {
     const res = await fetcher(`${API_BASE}/api/me`, authInit({ headers: { accept: 'application/json' } }));
     const isJson = (res.headers.get('content-type') ?? '').includes('application/json');
@@ -138,9 +141,9 @@ export function loginUrl(returnTo = `${window.location.origin}${window.location.
 }
 
 /** 退出登录：只清会话，本机数据原样保留（同步停下，见 lib/sync.ts）。 */
-export async function logout(fetcher: typeof fetch = fetch): Promise<void> {
+export async function logout(fetcher: typeof fetch = apiFetch): Promise<void> {
   if (isTauri()) setNativeSession(null);
-  else await fetcher(`${API_BASE}/auth/logout`, { method: 'POST', credentials: 'include' }).catch(() => {});
+  else await withTimeout(fetcher)(`${API_BASE}/auth/logout`, { method: 'POST', credentials: 'include' }).catch(() => {});
   setAccount({ status: 'out' });
 }
 
@@ -164,13 +167,34 @@ export function subscribeAccount(fn: () => void): () => void {
 }
 
 let inflight: Promise<void> | null = null;
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+let retryAttempt = 0;
+
+/**
+ * 还没确认登录状态、又查不到（离线 / 超时）时，按 5 秒、15 秒、45 秒、之后每 60 秒再查。
+ * 不然 app 启动那一下网络没通，就一直不开始同步，只能等系统发「联网」事件（手机上不一定发）。
+ */
+function scheduleAccountRetry(s: AccountState) {
+  if (retryTimer !== null) clearTimeout(retryTimer);
+  retryTimer = null;
+  if (!watching) return;
+  if (s.status !== 'offline' || account.status === 'in') {
+    retryAttempt = 0;
+    return;
+  }
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    void refreshAccount();
+  }, retryDelay(retryAttempt++));
+}
+
 export function refreshAccount(): Promise<void> {
   if (!inflight) {
     inflight = fetchAccount()
       .then((s) => {
         // 已登录时偶尔断网：账户状态不改成离线（同步状态会显示离线），免得设置页里账户闪没
-        if (s.status === 'offline' && account.status === 'in') return;
-        setAccount(s);
+        if (!(s.status === 'offline' && account.status === 'in')) setAccount(s);
+        scheduleAccountRetry(s);
       })
       .finally(() => {
         inflight = null;
@@ -180,12 +204,17 @@ export function refreshAccount(): Promise<void> {
 }
 
 let watching = false;
-/** 启动时调用一次。 */
+/** 启动时调用一次。联网、回到前台时，还没登上的话再查一次。 */
 export function startAccountWatch() {
   if (watching) return;
   watching = true;
   void refreshAccount();
   window.addEventListener('online', () => void refreshAccount());
+  const again = () => {
+    if (document.visibilityState === 'visible' && (account.status === 'offline' || account.status === 'loading')) void refreshAccount();
+  };
+  window.addEventListener('focus', again);
+  document.addEventListener('visibilitychange', again);
 }
 
 export function useAccount(): [AccountState, () => void] {
