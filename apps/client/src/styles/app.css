@@ -180,8 +180,8 @@ button {
 .sidebar {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-3) var(--space-4);
+  gap: var(--sidebar-gap, var(--space-2));
+  padding: var(--sidebar-pad, var(--space-3) var(--space-3) var(--space-4));
   background: var(--sidebar-bg);
   backdrop-filter: var(--sidebar-blur);
   -webkit-backdrop-filter: var(--sidebar-blur);
@@ -443,14 +443,14 @@ button {
 .page {
   max-width: var(--content-max);
   margin: 0 auto;
-  padding: var(--space-5) var(--space-5) 96px;
+  padding: var(--page-pad-top, var(--space-5)) var(--page-pad-x, var(--space-5)) var(--page-pad-bottom, 96px);
 }
 .page-fill {
   display: flex;
   flex-direction: column;
   height: 100%;
   max-width: none;
-  padding-bottom: var(--space-6);
+  padding-bottom: var(--page-fill-bottom, var(--space-6));
 }
 
 /* 手机布局 */
@@ -613,7 +613,7 @@ button {
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--space-4);
-  margin-bottom: var(--space-5);
+  margin-bottom: var(--page-head-gap, var(--space-5));
   flex-wrap: wrap;
 }
 .page-heading {
@@ -626,7 +626,7 @@ button {
   display: inline-grid;
   place-items: center;
   width: 40px;
-  height: 40px;
+  height: var(--page-icon-h, 40px);
   border-radius: var(--radius-md);
   background: var(--accent-soft);
   color: var(--accent);
@@ -725,8 +725,8 @@ button {
 .icon-btn {
   display: inline-grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: var(--icon-btn, 32px);
+  height: var(--icon-btn, 32px);
   flex: none;
   border: 0;
   border-radius: var(--radius-ctl);
@@ -876,7 +876,7 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: calc(var(--ctl-h) - 4px);
+  height: var(--segmented-item-h, calc(var(--ctl-h) - 4px));
   padding: 0 12px;
   border: 0;
   border-radius: var(--radius-ctl);
@@ -926,7 +926,7 @@ button {
   font-size: 13px;
 }
 .section {
-  margin-top: var(--space-5);
+  margin-top: var(--section-gap, var(--space-5));
 }
 .section-head {
   display: flex;
@@ -934,8 +934,8 @@ button {
   align-items: center;
   justify-content: space-between;
   column-gap: var(--space-2);
-  margin-bottom: var(--space-2);
-  min-height: 32px;
+  margin-bottom: var(--section-head-gap, var(--space-2));
+  min-height: var(--section-head-h, 32px);
 }
 /* 标题不折行（俄语「Осталось со вчера」在手机上会被右边按钮挤成两行，数字掉到一边）；实在放不下，按钮换到下一行 */
 .section-title {
@@ -1157,10 +1157,10 @@ html.is-touch-reordering * {
   -webkit-touch-callout: none;
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--row-gap, var(--space-3));
   min-height: var(--row-h);
   /* 列表收紧（Rei 2026-10-27「任务列表的margin padding空间好大」） */
-  padding: 3px var(--space-3);
+  padding: var(--row-pad-y, 3px) var(--space-3);
   min-width: 0;
 }
 .task-row:hover {
@@ -1213,9 +1213,9 @@ html.is-touch-reordering * {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 1px;
+  gap: var(--row-main-gap, 1px);
   border: 0;
-  padding: 2px 0;
+  padding: var(--row-main-pad-y, 2px) 0;
   background: transparent;
   text-align: left;
   cursor: pointer;
@@ -1356,7 +1356,7 @@ html[data-skin] .is-closed .row-main .row-title[class*='is-mark-'] {
   color: var(--text-2);
   max-width: 100%;
   overflow: hidden;
-  max-height: 18px;
+  max-height: var(--row-meta-h, 18px);
 }
 .row-meta:empty {
   display: none;
@@ -1526,8 +1526,8 @@ html[data-skin] .is-closed .row-main .row-title[class*='is-mark-'] {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: 6px var(--space-3);
-  margin-bottom: var(--space-4);
+  padding: var(--add-bar-pad-y, 6px) var(--space-3);
+  margin-bottom: var(--add-bar-gap, var(--space-4));
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -1547,7 +1547,7 @@ html[data-skin] .is-closed .row-main .row-title[class*='is-mark-'] {
 }
 .add-bar-input {
   width: 100%;
-  height: 34px;
+  height: var(--add-bar-input-h, 34px);
   border: 0;
   outline: none;
   background: transparent;
@@ -1585,7 +1585,7 @@ html[data-skin] .is-closed .row-main .row-title[class*='is-mark-'] {
   margin-top: calc(-1 * var(--space-2));
 }
 .add-bar-sticky > .add-bar:last-child {
-  margin-bottom: var(--space-3);
+  margin-bottom: var(--add-bar-sticky-gap, var(--space-3));
 }
 /* 我的一天：添加框上面的大号日期 + 右边排序 / 分区（Rei 2026-11-09 03:48）。日期字号跟各皮肤的页标题（.page-title），
    农历小字跟在日期后面；按钮靠右、和日期垂直居中；太窄时农历折到下一行，按钮不被挤走 */
@@ -1593,7 +1593,7 @@ html[data-skin] .is-closed .row-main .row-title[class*='is-mark-'] {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  margin: 0 var(--space-1) var(--space-3);
+  margin: 0 var(--space-1) var(--myday-head-gap, var(--space-3));
 }
 .myday-head-text {
   display: flex;
@@ -3360,7 +3360,7 @@ html[data-skin] .is-closed .row-main .row-title[class*='is-mark-'] {
   gap: 2px;
 }
 .nav-section + .nav-section {
-  margin-top: 14px;
+  margin-top: var(--nav-section-gap, 14px);
 }
 .nav-section-title {
   display: flex;

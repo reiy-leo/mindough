@@ -233,6 +233,50 @@
   --alert-caution: #ff99a4;
 }
 
+/* WinUI 电脑布局收紧（Rei 2026-12-20「字体大小和留白都感觉很大，展示不了多少东西」）：
+   正文 13、单行任务行高 32、控件 28、侧栏项 32、页标题 24，同一窗口一屏多放约四分之一的任务行。
+   小字照旧 12，不再往下压；手机布局不动，Apple / Material 不动。
+   间距也用变量：styles/app.css、skin/skins.css 的基础规则写 var(--x, 原值)，别的皮肤和手机没设变量，还是原值；
+   页面自己写死的间距（项目页、日历等）优先级更高，照旧。 */
+[data-skin='winui'][data-layout='desktop'] {
+  --fs-body: 13px;
+  --fs-title: 24px;
+  --ctl-h: 28px;
+  --ctl-lh: 18px;
+  --row-h: 32px;
+  --nav-h: 32px;
+  --nav-gap: 12px;
+  --nav-section-gap: 8px;
+  --sidebar-gap: 6px;
+  --sidebar-pad: var(--space-2) var(--space-2) var(--space-3);
+  --icon-btn: 28px;
+  --btn-pad-x: 10px;
+  --lib-tab-h: 32px;
+  --segmented-item-h: 28px; /* 分段按钮的点击区不低于 28，外框 32 和原来一样 */
+  /* 页面四周、页头 */
+  --page-pad-top: var(--space-3);
+  --page-pad-x: var(--space-4);
+  --page-pad-bottom: 64px;
+  --page-fill-bottom: var(--space-4);
+  --page-head-gap: var(--space-3);
+  --page-icon-h: 32px;
+  --myday-head-gap: var(--space-2);
+  /* 添加框：输入行 34 → 28 */
+  --add-bar-pad-y: 2px;
+  --add-bar-gap: var(--space-3);
+  --add-bar-input-h: 28px;
+  --add-bar-sticky-gap: var(--space-2);
+  /* 分段、任务行 */
+  --section-gap: var(--space-4);
+  --section-head-h: 28px;
+  --section-head-gap: var(--space-1);
+  --row-gap: 10px;
+  --row-pad-y: 1px;
+  --row-main-pad-y: 1px;
+  --row-main-gap: 0px;
+  --row-meta-h: 16px;
+}
+
 /* ───────────────────────── Material 3（Android） ───────────────────────── */
 [data-skin='material'] {
   --font: Roboto, 'Noto Sans SC', 'Noto Sans CJK SC', 'Microsoft YaHei', system-ui, sans-serif;

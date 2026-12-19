@@ -171,9 +171,9 @@
 }
 /* NavigationView：选中项左侧的强调色竖条 */
 [data-skin='winui'] .nav-item {
-  height: 36px;
+  height: var(--nav-h);
   padding: 0 12px;
-  gap: 14px;
+  gap: var(--nav-gap, 14px);
 }
 [data-skin='winui'] .nav-item.is-active {
   font-weight: 400;
@@ -247,8 +247,8 @@
 /* 按钮：控件填充 + 底部描边（Elevation border） */
 [data-skin='winui'] .btn {
   font-weight: 400;
-  height: 32px;
-  padding: 0 12px;
+  height: var(--ctl-h);
+  padding: 0 var(--btn-pad-x, 12px);
 }
 [data-skin='winui'] .btn-secondary {
   background: rgba(255, 255, 255, 0.7);
@@ -265,12 +265,12 @@
    悬停 ControlFillColorSecondary，键盘聚焦或按下时 ControlFillColorInputActive + 底边 2px 强调色。
    放大镜挪到最右（原生的查询按钮在右），快捷键提示在它左边。 */
 [data-skin='winui'] .sidebar-search {
-  height: 32px;
-  min-height: 32px;
+  height: var(--ctl-h);
+  min-height: var(--ctl-h);
   padding: 0 8px 0 11px;
   border-radius: 4px;
-  font-size: 14px;
-  line-height: 20px;
+  font-size: var(--fs-body);
+  line-height: var(--ctl-lh, 20px);
   color: rgba(0, 0, 0, 0.6063);
   background: rgba(255, 255, 255, 0.7);
   border: 1px solid rgba(0, 0, 0, 0.0578);
@@ -366,9 +366,9 @@
 }
 /* 电脑上的搜索框（搜索页、资料库里搜索）跟侧栏一样：高 32、字 14 / 行高 20。放大镜和清除按钮位置不动 */
 [data-skin='winui']:not([data-layout='mobile']) :is(.search-page-input, .lib-search-input) {
-  min-height: 32px;
-  font-size: 14px;
-  line-height: 20px;
+  min-height: var(--ctl-h);
+  font-size: var(--fs-body);
+  line-height: var(--ctl-lh, 20px);
 }
 [data-skin='winui'] .segmented {
   background: rgba(0, 0, 0, 0.03);
@@ -902,7 +902,7 @@
 [data-skin='winui'] .lib-tab {
   position: relative;
   border-radius: 4px;
-  height: 36px;
+  height: var(--lib-tab-h, 36px);
 }
 [data-skin='winui'] .lib-tab.is-active {
   background: transparent;
@@ -1931,8 +1931,8 @@
   border-radius: 4px;
 }
 [data-skin='winui'] .sidebar .demo-badge {
-  height: 32px;
-  font-size: 14px;
+  height: var(--ctl-h);
+  font-size: var(--fs-body);
 }
 [data-skin='material'] .demo-badge {
   height: 26px;
@@ -1946,4 +1946,14 @@
 [data-skin='material'] .demo-badge.is-drawer {
   height: 32px;
   margin-left: var(--space-4);
+}
+
+/* WinUI 电脑布局：任务行第二行小字行高 16（Rei 2026-12-20 布局收紧，其余尺寸是 skin/tokens.css 里的变量）。
+   行变矮以后，点标题那块（.row-main）撑满行高，点击区不低于 28 */
+[data-skin='winui'][data-layout='desktop'] .row-meta {
+  line-height: 16px;
+}
+[data-skin='winui'][data-layout='desktop'] .task-row > .row-main {
+  align-self: stretch;
+  justify-content: center;
 }
