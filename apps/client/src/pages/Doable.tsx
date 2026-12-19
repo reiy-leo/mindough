@@ -1,4 +1,5 @@
 import { logicalToday, type Task } from '@mindough/core';
+import { doableTasks } from '../lib/doable-items';
 import { useStore } from '../store/StoreProvider';
 import { Empty } from '../ui/primitives';
 import { TaskRow } from '../components/TaskRow';
@@ -25,8 +26,8 @@ export function DoablePage() {
   const store = useStore();
   const now = store.now();
   const today = logicalToday(now);
-  // 归档了的项目里的任务不算（Rei 2026-11-05）；最近过期在上
-  const overdue = store.overdueBacklog(now, today);
+  // 归档了的项目里的任务不算（Rei 2026-11-05）；最近过期在上。侧栏数字用同一个函数（lib/doable-items）
+  const overdue = doableTasks(store, now);
   const [view, setView] = useListView('doable');
   const rows = (list: Task[]) => (
     <div className="task-list plain">

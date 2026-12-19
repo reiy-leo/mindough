@@ -7,6 +7,7 @@ import { Dialog, Heading, Modal, ModalOverlay, Button as RacButton } from 'react
 import { Calendar, CalendarCheck2, CalendarClock, CircleCheck, ChevronRight, Hourglass, Library, MoreHorizontal, NotebookPen, Search, Settings, Inbox, Shapes, Sun, Tags, Wallet, X, type LucideIcon } from 'lucide-react';
 import { href, navigate, parseHash, useRoute, type Route, type SettingsSection } from './lib/router';
 import { dayItems } from './lib/myday-items';
+import { doableTasks } from './lib/doable-items';
 import { openSettingsWindow } from './lib/windows';
 import { isTauri } from './store/sqlite-tauri';
 import { useSettings } from './lib/settings';
@@ -879,7 +880,10 @@ export function App() {
   }, [ui, store, route, settingsInWindow, openSettings, settings.myDayDateToday]);
 
   const backlogCount = store.backlog(store.today()).length;
-  const navBadge = (n: NavItem) => (n.key ? undefined : n.page === 'myday' ? todayCount : n.page === 'backlog' ? backlogCount : undefined);
+  // 过期积压也显示数字（Rei 2026-12-20）：和过期积压页用同一个函数，数字就是页上的条数；页里仍不写统计
+  const doableCount = doableTasks(store).length;
+  const navBadge = (n: NavItem) =>
+    n.key ? undefined : n.page === 'myday' ? todayCount : n.page === 'backlog' ? backlogCount : n.page === 'doable' ? doableCount : undefined;
   const current = [...nav, SETTINGS].find(isActive);
   // 中等宽度：侧边栏是图标栏，小节标题不显示，收起的小节也照样列出来（不然点不开）
   const narrow = useNarrow();

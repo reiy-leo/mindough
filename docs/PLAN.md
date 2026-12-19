@@ -2562,3 +2562,9 @@ Rei 2026-11-13 08:38：「错过的倒数日不要直接设置成"已完成"」�
 - 新文案：「注释」、输入框占位、说明一句，九种语言；默认场景 191 个词条进内置数据词典。
 - 代定：餐饮并进饮食不并进餐厅（餐厅是资料库）、教育并进学习；留下那行用户改过名的不改名；种子原样的留下那行用自己建的同名类型的图标颜色；同名合并时固定 id 优先；其余见 MULTI-TYPE.md、CATEGORY-EDITOR.md。
 - 测试：core `category-overlap.test.ts`、`category-notes.test.ts`，`money-ledger.test.ts`、`categories.test.ts` 跟着改；截图 `work/type-merge/`（`tm.mjs`，三皮肤 × 亮暗 × 电脑 1366 / 手机 390）。网页没部署，等 Rei 说。
+
+### 侧栏「过期积压」也显示数字 ✅
+- Rei 原话：「过期积压 也显示count」。以前定的是侧栏只有我的一天、等待安排带数字，过期积压不带；页面里不写件数那条不变，只加侧栏的数字。
+- 新 `lib/doable-items.ts` 的 `doableTasks(store, now)`：过期积压页和侧栏数字都用它（`store.overdueBacklog(now, logicalToday(now))`），所以数字就是页上分段里的条数：当前使用场景里的、不在归档项目里的、没做完没关闭的、只做一次的、已经过期的，今天按「一天从几点开始」算。
+- `App.tsx` 的 `navBadge` 加一支 `doable → doableCount`，电脑侧栏、中等宽度的图标栏、手机抽屉侧栏共用；0 不显示，和另外两个一样。
+- 测试：client `lib/doable-items.test.ts` 4 例（做完、关闭、没到期的不算且数字等于分段条数；归档项目；跟着使用场景；一天从 4 点开始）。截图 `work/doable-badge/`（三皮肤亮色，电脑 1366 和手机 390 抽屉，用演示库核数字等于页上条数）。
