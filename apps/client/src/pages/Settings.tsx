@@ -25,7 +25,7 @@ import { formatRemindTime } from '../components/task/RemindPanel';
 import { notifyPermission, onReminderSettings, remindersEnabled, requestNotifyPermission, setRemindersEnabled, type NotifyPermission } from '../lib/reminders';
 import { PageHeader } from '../components/PageHeader';
 import { CalendarSettings } from '../components/CalendarSettings';
-import { normalizeColorLevel, useSettings, type Settings } from '../lib/settings';
+import { normalizeColorLevel, normalizeDensity, useSettings, type Density, type Settings } from '../lib/settings';
 import { suggestionsOn } from '../lib/myday-suggest';
 import { NEW_TASK_FOCUS, NEW_TASK_FOCUS_PREF, normalizeNewTaskFocus, type NewTaskFocus } from '../lib/quick-add';
 import { detectPlatform, PLATFORM_LABEL, SKIN_LABEL, skinForPlatform, type Platform } from '../skin/platform';
@@ -342,7 +342,7 @@ export function SettingsWindow() {
   );
 }
 
-/** 外观：皮肤、语言、明暗、色彩（素净 / 标准 / 多彩）、布局、热力图每月 1 号标记（都是本机设置，语言除外：语言跟着账户同步）。 */
+/** 外观：皮肤、语言、明暗、色彩（素净 / 标准 / 多彩）、界面密度（紧凑 / 正常 / 舒适）、布局、热力图每月 1 号标记（都是本机设置，语言除外：语言跟着账户同步）。 */
 function AppearanceSection() {
   const { settings, set, platform, skin } = useSettings();
   const [localePref, setLocalePref] = useLocalePref();
@@ -409,6 +409,22 @@ function AppearanceSection() {
             { id: 'plain', label: tr('素净') },
             { id: 'standard', label: tr('标准') },
             { id: 'vivid', label: tr('多彩') },
+          ]}
+        />
+      </div>
+      <div className="setting">
+        <div className="setting-text">
+          <div className="setting-name">{tr('界面密度')}</div>
+          <div className="setting-hint">{tr('紧凑一屏放得下更多，舒适字和间距更大。只管电脑布局，只在这台设备上')}</div>
+        </div>
+        <Segmented<Density>
+          label={tr('界面密度')}
+          value={normalizeDensity(settings.density)}
+          onChange={(v) => set('density', v)}
+          options={[
+            { id: 'compact', label: tr('紧凑') },
+            { id: 'normal', label: tr('正常') },
+            { id: 'comfortable', label: tr('舒适') },
           ]}
         />
       </div>

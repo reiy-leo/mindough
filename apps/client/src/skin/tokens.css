@@ -233,50 +233,6 @@
   --alert-caution: #ff99a4;
 }
 
-/* WinUI 电脑布局收紧（Rei 2026-12-20「字体大小和留白都感觉很大，展示不了多少东西」）：
-   正文 13、单行任务行高 32、控件 28、侧栏项 32、页标题 24，同一窗口一屏多放约四分之一的任务行。
-   小字照旧 12，不再往下压；手机布局不动，Apple / Material 不动。
-   间距也用变量：styles/app.css、skin/skins.css 的基础规则写 var(--x, 原值)，别的皮肤和手机没设变量，还是原值；
-   页面自己写死的间距（项目页、日历等）优先级更高，照旧。 */
-[data-skin='winui'][data-layout='desktop'] {
-  --fs-body: 13px;
-  --fs-title: 24px;
-  --ctl-h: 28px;
-  --ctl-lh: 18px;
-  --row-h: 32px;
-  --nav-h: 32px;
-  --nav-gap: 12px;
-  --nav-section-gap: 8px;
-  --sidebar-gap: 6px;
-  --sidebar-pad: var(--space-2) var(--space-2) var(--space-3);
-  --icon-btn: 28px;
-  --btn-pad-x: 10px;
-  --lib-tab-h: 32px;
-  --segmented-item-h: 28px; /* 分段按钮的点击区不低于 28，外框 32 和原来一样 */
-  /* 页面四周、页头 */
-  --page-pad-top: var(--space-3);
-  --page-pad-x: var(--space-4);
-  --page-pad-bottom: 64px;
-  --page-fill-bottom: var(--space-4);
-  --page-head-gap: var(--space-3);
-  --page-icon-h: 32px;
-  --myday-head-gap: var(--space-2);
-  /* 添加框：输入行 34 → 28 */
-  --add-bar-pad-y: 2px;
-  --add-bar-gap: var(--space-3);
-  --add-bar-input-h: 28px;
-  --add-bar-sticky-gap: var(--space-2);
-  /* 分段、任务行 */
-  --section-gap: var(--space-4);
-  --section-head-h: 28px;
-  --section-head-gap: var(--space-1);
-  --row-gap: 10px;
-  --row-pad-y: 1px;
-  --row-main-pad-y: 1px;
-  --row-main-gap: 0px;
-  --row-meta-h: 16px;
-}
-
 /* ───────────────────────── Material 3（Android） ───────────────────────── */
 [data-skin='material'] {
   --font: Roboto, 'Noto Sans SC', 'Noto Sans CJK SC', 'Microsoft YaHei', system-ui, sans-serif;
@@ -672,4 +628,130 @@
   --file-video: #bf5af2;
   --file-code: #4cdada;
   --file-file: #c4c6d0;
+}
+
+/* ─────────────── 界面密度：紧凑 / 正常 / 舒适（设置 → 外观，<html data-density>） ───────────────
+   Rei 2026-12-20「加一个紧凑、正常、舒服的选项可以切换，默认是正常」。只管电脑布局（[data-layout='desktop']，含窄一点的窗口），
+   手机布局是触控尺寸，不变。「正常」不设任何变量：styles/app.css、skin/skins.css 的基础规则写 var(--x, 原值)，正常就是各皮肤原来的样子。
+   紧凑、舒适按各皮肤自己的原值收放：先是三套皮肤共用的留白，再是各皮肤的字号、行高、控件高。
+   紧凑档的字不小于 12px（小字照旧 12），按钮、搜索框、侧栏项、图标按钮的点击区不低于 28px。没用 color-mix()。 */
+[data-layout='desktop'][data-density='compact'] {
+  /* 页面四周、页头 */
+  --page-pad-top: var(--space-3);
+  --page-pad-x: var(--space-4);
+  --page-pad-bottom: 64px;
+  --page-fill-bottom: var(--space-4);
+  --page-head-gap: var(--space-3);
+  --page-icon-h: 32px;
+  --myday-head-gap: var(--space-2);
+  /* 侧栏 */
+  --sidebar-gap: 6px;
+  --sidebar-pad: var(--space-2) var(--space-2) var(--space-3);
+  --nav-section-gap: 8px;
+  /* 添加框：输入行 34 → 28 */
+  --add-bar-pad-y: 2px;
+  --add-bar-gap: var(--space-3);
+  --add-bar-input-h: 28px;
+  --add-bar-sticky-gap: var(--space-2);
+  /* 分段、任务行 */
+  --section-gap: var(--space-4);
+  --section-head-h: 28px;
+  --section-head-gap: var(--space-1);
+  --row-gap: 10px;
+  --row-pad-y: 1px;
+  --row-main-pad-y: 1px;
+  --row-main-gap: 0px;
+  --row-meta-h: 16px;
+  --icon-btn: 28px;
+}
+[data-layout='desktop'][data-density='comfortable'] {
+  --page-pad-top: 28px;
+  --page-pad-x: 28px;
+  --page-pad-bottom: 120px;
+  --page-fill-bottom: var(--space-8);
+  --page-head-gap: var(--space-6);
+  --myday-head-gap: var(--space-4);
+  --sidebar-gap: 10px;
+  --sidebar-pad: var(--space-4) var(--space-4) var(--space-5);
+  --nav-section-gap: 18px;
+  /* 添加框：输入行 34 → 38 */
+  --add-bar-pad-y: 7px;
+  --add-bar-gap: var(--space-5);
+  --add-bar-input-h: 38px;
+  --add-bar-sticky-gap: var(--space-4);
+  --section-gap: 28px;
+  --section-head-h: 36px;
+  --section-head-gap: 10px;
+  --row-gap: 14px;
+  --row-pad-y: 4px;
+  --row-main-pad-y: 3px;
+  --row-main-gap: 2px;
+  --row-meta-h: 20px;
+  --icon-btn: 36px;
+}
+
+/* WinUI（原值：正文 14、页标题 28、控件 32、单行任务行 40、侧栏项 36）。紧凑档是 2026-12-20 第一次收紧时定的那套 */
+[data-skin='winui'][data-layout='desktop'][data-density='compact'] {
+  --fs-body: 13px;
+  --fs-title: 24px;
+  --ctl-h: 28px;
+  --ctl-lh: 18px;
+  --row-h: 32px;
+  --nav-h: 32px;
+  --nav-gap: 12px;
+  --btn-pad-x: 10px;
+  --lib-tab-h: 32px;
+  --segmented-item-h: 28px; /* 分段按钮的点击区不低于 28，外框 32 和原来一样 */
+}
+[data-skin='winui'][data-layout='desktop'][data-density='comfortable'] {
+  --fs-body: 15px;
+  --fs-title: 30px;
+  --ctl-h: 36px;
+  --ctl-lh: 22px;
+  --row-h: 44px;
+  --nav-h: 40px;
+  --nav-gap: 16px;
+  --btn-pad-x: 14px;
+  --lib-tab-h: 40px;
+}
+
+/* Apple（原值：正文 14、页标题 26、控件 30、单行任务行 40、侧栏项 30） */
+[data-skin='apple'][data-layout='desktop'][data-density='compact'] {
+  --fs-body: 13px;
+  --fs-title: 22px;
+  --ctl-h: 28px;
+  --row-h: 32px;
+  --nav-h: 28px;
+  --segmented-item-h: 26px; /* 分段按钮每格和正常档一样 26，外框跟控件 28 */
+}
+[data-skin='apple'][data-layout='desktop'][data-density='comfortable'] {
+  --fs-body: 15px;
+  --fs-title: 28px;
+  --ctl-h: 34px;
+  --row-h: 44px;
+  --nav-h: 34px;
+}
+
+/* Material 3（原值：正文 14、页标题 28、控件 40、单行任务行 56、电脑侧栏项 44、侧栏搜索框 48、分段按钮 38） */
+[data-skin='material'][data-layout='desktop'][data-density='compact'] {
+  --fs-body: 13px;
+  --fs-title: 24px;
+  --ctl-h: 36px;
+  --row-h: 44px;
+  --nav-item-h: 36px;
+  --nav-section-title-h: 32px;
+  --sidebar-search-h: 40px;
+  --segmented-item-h: 32px;
+  --lib-tab-h: 28px;
+}
+[data-skin='material'][data-layout='desktop'][data-density='comfortable'] {
+  --fs-body: 15px;
+  --fs-title: 30px;
+  --ctl-h: 44px;
+  --row-h: 60px;
+  --nav-item-h: 48px;
+  --nav-section-title-h: 44px;
+  --sidebar-search-h: 52px;
+  --segmented-item-h: 40px;
+  --lib-tab-h: 36px;
 }

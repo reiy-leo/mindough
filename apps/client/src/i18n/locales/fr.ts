@@ -2054,6 +2054,11 @@ export const MESSAGES: Record<string, MessageValue> = {
   "项目和类型任一对上就显示；没放进项目的任务看这个开关。": "Une tâche s’affiche si son projet ou l’une de ses catégories est choisi. Les tâches sans projet suivent cet interrupteur.",
   "删除这个场景？": "Supprimer ce scénario ?",
   "只删掉这个筛选，任务和项目都不动。正在用它的设备会回到「全部」。": "Seul ce filtre est supprimé ; les tâches et projets ne bougent pas. Les appareils qui l’utilisent reviennent à « Toutes ».",
+  "界面密度": "Densité",
+  "紧凑": "Compacte",
+  "正常": "Normale",
+  "舒适": "Aérée",
+  "紧凑一屏放得下更多，舒适字和间距更大。只管电脑布局，只在这台设备上": "Compacte affiche plus à l’écran ; Aérée agrandit le texte et les espacements. Disposition ordinateur seulement, sur cet appareil uniquement",
 };
 
 export const DATA: Record<string, string> = {

@@ -1726,4 +1726,9 @@ export const EN: Record<string, EnValue> = {
   "项目和类型任一对上就显示；没放进项目的任务看这个开关。": "A task shows if its project or any of its categories is picked. Tasks without a project follow this switch.",
   "删除这个场景？": "Delete this scenario?",
   "只删掉这个筛选，任务和项目都不动。正在用它的设备会回到「全部」。": "Only this filter is deleted; tasks and projects aren’t touched. Devices using it go back to “All”.",
+  "界面密度": "Density",
+  "紧凑": "Compact",
+  "正常": "Normal",
+  "舒适": "Comfortable",
+  "紧凑一屏放得下更多，舒适字和间距更大。只管电脑布局，只在这台设备上": "Compact fits more on screen; Comfortable uses larger text and spacing. Desktop layout only, this device only",
 };

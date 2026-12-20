@@ -430,7 +430,7 @@
 /* ═════════════════════ Material 3 ═════════════════════ */
 [data-skin='material'] .sidebar {
   border-right: 0;
-  padding: var(--space-3);
+  padding: var(--sidebar-pad, var(--space-3));
 }
 /* Navigation drawer：56dp 高的胶囊选中态 */
 [data-skin='material'] .nav-item {
@@ -446,7 +446,7 @@
   background: transparent;
 }
 [data-skin='material'] .sidebar-search {
-  height: 48px;
+  height: var(--sidebar-search-h, 48px);
   border-radius: 28px;
   border: 0;
   background: var(--surface-3);
@@ -511,7 +511,7 @@
 }
 [data-skin='material'] .segmented-item {
   border-radius: 0;
-  height: 38px;
+  height: var(--segmented-item-h, 38px);
   padding: 0 14px;
   color: var(--text);
 }
@@ -536,7 +536,7 @@
   color: var(--accent-contrast);
 }
 [data-skin='material'] .page-title {
-  font-size: 28px;
+  font-size: var(--fs-title);
 }
 [data-skin='material'] .page-icon {
   border-radius: 12px;
@@ -945,7 +945,7 @@
   border-radius: 8px;
   border: 1px solid var(--border-strong);
   color: var(--text);
-  height: 32px;
+  height: var(--lib-tab-h, 32px);
   padding: 0 12px;
 }
 [data-skin='material'] .lib-tab:hover {
@@ -1033,10 +1033,10 @@
 }
 /* 分区以后项目多了：桌面抽屉用紧凑一档（M3 dense 44dp），标题 40dp */
 [data-skin='material'] .app-desktop .nav-item {
-  height: 44px;
+  height: var(--nav-item-h, 44px);
 }
 [data-skin='material'] .app-desktop .nav-section-title {
-  height: 40px;
+  height: var(--nav-section-title-h, 40px);
 }
 
 /* ───────── 开关（ui/primitives Switch）───────── */
@@ -1939,7 +1939,7 @@
   border-radius: 8px;
 }
 [data-skin='material'] .sidebar .demo-badge {
-  height: 48px;
+  height: var(--sidebar-search-h, 48px);
   border-radius: 28px;
   padding: 0 16px;
 }
@@ -1948,12 +1948,12 @@
   margin-left: var(--space-4);
 }
 
-/* WinUI 电脑布局：任务行第二行小字行高 16（Rei 2026-12-20 布局收紧，其余尺寸是 skin/tokens.css 里的变量）。
+/* 紧凑档（界面密度，电脑布局）：任务行第二行小字行高 16，其余尺寸是 skin/tokens.css 里的密度变量。
    行变矮以后，点标题那块（.row-main）撑满行高，点击区不低于 28 */
-[data-skin='winui'][data-layout='desktop'] .row-meta {
+[data-layout='desktop'][data-density='compact'] .row-meta {
   line-height: 16px;
 }
-[data-skin='winui'][data-layout='desktop'] .task-row > .row-main {
+[data-layout='desktop'][data-density='compact'] .task-row > .row-main {
   align-self: stretch;
   justify-content: center;
 }

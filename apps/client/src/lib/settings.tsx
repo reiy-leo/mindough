@@ -86,6 +86,12 @@ export interface Settings {
    */
   colorLevel: ColorLevel;
   /**
+   * 界面密度（Rei 2026-12-20「加一个紧凑、正常、舒服的选项可以切换，默认是正常」，设置 → 外观）：紧凑 compact / 正常 normal / 舒适 comfortable，默认正常。
+   * 只在电脑布局起作用（手机是触控尺寸，不变），三种皮肤各自按原尺寸收放。只记在本机，不同步（和皮肤、色彩一样）。
+   * 挂在 <html data-density>，尺寸在 skin/tokens.css 末尾的密度变量里。
+   */
+  density: Density;
+  /**
    * 侧栏里放进来的项目怎么显示（Rei 2026-11-11）：列表 list（图标 + 名字一行一个，默认）/ 图标 icons（只放项目图标，按行排、放不下折行）。
    * 只记在本机，不同步。入口是侧栏「项目」那行和手机「更多」页「项目」那行右边的 ···（components/PinnedStyleMenu）。读写经 lib/pinned-style。
    */
@@ -119,7 +125,14 @@ export function normalizeColorLevel(v: unknown): ColorLevel {
   return v === 'plain' || v === 'vivid' ? v : 'standard';
 }
 
-const DEFAULTS: Settings = { skin: 'auto', theme: 'system', layout: 'auto', monthMarker: 'auto', taskChain: false, chineseLunar: false, holidays: true, calendarView: null, habitHeatmapOpen: [], projectViews: {}, dateDisplay: 'auto', myDaySuggestions: true, myDayDateToday: true, myDayDoneOpen: true, checkInsDoneOpen: true, checkInsYearHeatmap: false, strictMode: false, listViews: {}, colorLevel: 'standard', pinnedGroupStyle: 'list', pinnedLibraryStyle: 'list', categoryViewStyle: 'list', startPage: 'myday', toastPosition: 'bottom' };
+export type Density = 'compact' | 'normal' | 'comfortable';
+export const DENSITIES: readonly Density[] = ['compact', 'normal', 'comfortable'];
+/** 存的值认不出来（老数据、手改）就当正常。 */
+export function normalizeDensity(v: unknown): Density {
+  return v === 'compact' || v === 'comfortable' ? v : 'normal';
+}
+
+const DEFAULTS: Settings = { skin: 'auto', theme: 'system', layout: 'auto', monthMarker: 'auto', taskChain: false, chineseLunar: false, holidays: true, calendarView: null, habitHeatmapOpen: [], projectViews: {}, dateDisplay: 'auto', myDaySuggestions: true, myDayDateToday: true, myDayDoneOpen: true, checkInsDoneOpen: true, checkInsYearHeatmap: false, strictMode: false, listViews: {}, colorLevel: 'standard', density: 'normal', pinnedGroupStyle: 'list', pinnedLibraryStyle: 'list', categoryViewStyle: 'list', startPage: 'myday', toastPosition: 'bottom' };
 const KEY = 'mindough:settings';
 
 /** 不经 React 读本机设置（迁移老设置用，如 lib/calendar-view）。 */
@@ -133,7 +146,7 @@ function load(): Settings {
   }
 }
 
-/** URL 参数可临时覆盖（截图 / 调试用）：?skin=winui&theme=dark&dates=ymd */
+/** URL 参数可临时覆盖（截图 / 调试用）：?skin=winui&theme=dark&dates=ymd&density=compact */
 function urlOverrides(): Partial<Settings> {
   const p = new URLSearchParams(location.search);
   const out: Partial<Settings> = {};
@@ -146,6 +159,8 @@ function urlOverrides(): Partial<Settings> {
   if (p.get('strict') === '1') out.strictMode = true;
   const color = p.get('color');
   if (color === 'plain' || color === 'standard' || color === 'vivid') out.colorLevel = color;
+  const density = p.get('density');
+  if (density === 'compact' || density === 'normal' || density === 'comfortable') out.density = density;
   return out;
 }
 
@@ -234,6 +249,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   // 色彩档位在渲染时直接挂（幂等）：子组件的 useLayoutEffect 读 CSS 变量（心情河流、日记热力图）比这里的 effect 早，得先挂好
   const colorLevel = normalizeColorLevel(settings.colorLevel);
   if (document.documentElement.dataset.colorLevel !== colorLevel) document.documentElement.dataset.colorLevel = colorLevel;
+  // 界面密度同理：行高、字号是 CSS 变量，量尺寸的 layout effect 要拿到当前档位的值
+  const density = normalizeDensity(settings.density);
+  if (document.documentElement.dataset.density !== density) document.documentElement.dataset.density = density;
   // macOS 桌面端主窗口：没有系统标题栏，侧边栏顶到窗口最上、给红绿灯让位（样式见 skin/skins.css）
   useEffect(() => {
     document.documentElement.classList.toggle(MAC_OVERLAY_CLASS, usesMacOverlayTitlebar(platform, { tauri: isTauri() }));

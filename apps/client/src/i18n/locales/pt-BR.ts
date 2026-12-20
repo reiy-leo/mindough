@@ -2054,6 +2054,11 @@ export const MESSAGES: Record<string, MessageValue> = {
   "项目和类型任一对上就显示；没放进项目的任务看这个开关。": "Uma tarefa aparece se o projeto dela ou alguma das categorias estiver escolhida. Tarefas sem projeto seguem esta chave.",
   "删除这个场景？": "Excluir este cenário?",
   "只删掉这个筛选，任务和项目都不动。正在用它的设备会回到「全部」。": "Só este filtro é excluído; tarefas e projetos ficam como estão. Os dispositivos que o usam voltam para “Todas”.",
+  "界面密度": "Densidade",
+  "紧凑": "Compacta",
+  "正常": "Normal",
+  "舒适": "Confortável",
+  "紧凑一屏放得下更多，舒适字和间距更大。只管电脑布局，只在这台设备上": "Compacta mostra mais na tela; Confortável usa texto e espaçamento maiores. Só no layout de computador e neste dispositivo",
 };
 
 export const DATA: Record<string, string> = {

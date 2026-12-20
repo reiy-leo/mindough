@@ -2054,6 +2054,11 @@ export const MESSAGES: Record<string, MessageValue> = {
   "项目和类型任一对上就显示；没放进项目的任务看这个开关。": "Eine Aufgabe erscheint, wenn ihr Projekt oder eine ihrer Kategorien gewählt ist. Aufgaben ohne Projekt richten sich nach diesem Schalter.",
   "删除这个场景？": "Dieses Szenario löschen?",
   "只删掉这个筛选，任务和项目都不动。正在用它的设备会回到「全部」。": "Nur dieser Filter wird gelöscht, Aufgaben und Projekte bleiben. Geräte, die ihn nutzen, wechseln zurück zu „Alle“.",
+  "界面密度": "Dichte",
+  "紧凑": "Kompakt",
+  "正常": "Normal",
+  "舒适": "Großzügig",
+  "紧凑一屏放得下更多，舒适字和间距更大。只管电脑布局，只在这台设备上": "Kompakt zeigt mehr auf einmal, Großzügig nutzt größere Schrift und Abstände. Nur im Desktop-Layout und nur auf diesem Gerät",
 };
 
 export const DATA: Record<string, string> = {

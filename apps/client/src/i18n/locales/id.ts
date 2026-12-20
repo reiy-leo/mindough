@@ -2054,6 +2054,11 @@ export const MESSAGES: Record<string, MessageValue> = {
   "项目和类型任一对上就显示；没放进项目的任务看这个开关。": "Tugas tampil jika proyeknya atau salah satu kategorinya dipilih. Tugas tanpa proyek mengikuti sakelar ini.",
   "删除这个场景？": "Hapus skenario ini?",
   "只删掉这个筛选，任务和项目都不动。正在用它的设备会回到「全部」。": "Hanya filter ini yang dihapus; tugas dan proyek tidak berubah. Perangkat yang memakainya kembali ke “Semua”.",
+  "界面密度": "Kepadatan",
+  "紧凑": "Rapat",
+  "正常": "Normal",
+  "舒适": "Lega",
+  "紧凑一屏放得下更多，舒适字和间距更大。只管电脑布局，只在这台设备上": "Rapat memuat lebih banyak di layar; Lega memakai teks dan jarak lebih besar. Hanya tata letak desktop, hanya di perangkat ini",
 };
 
 export const DATA: Record<string, string> = {
