@@ -103,6 +103,8 @@ function baseRows(): ShortcutRow[] {
     // Rei 2026-11-22 21:05：表格里整行都空按退格删行、整列都空按 Shift+退格删列（见 table-delete.ts）；手机格式栏不列（没有写法）
     { label: trc('格式', '删掉表格空行'), md: null, keys: [['Backspace']] },
     { label: trc('格式', '删掉表格空列'), md: null, keys: [['shift', 'Backspace']] },
+    // Rei 2026-12-20：⌘S / Ctrl+S 先存下正文再立即同步（lib/save-key.ts，不只在编辑器里，哪都能按）；手机格式栏不列
+    { label: tr('立即同步'), md: null, keys: [['mod', 'S']] },
   ];
 }
 

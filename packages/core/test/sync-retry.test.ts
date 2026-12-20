@@ -125,4 +125,22 @@ describe('同步失败后自动重试（指数退避）', () => {
     await d.fireRetry();
     expect(d.engine.snapshot.phase).toBe('idle');
   });
+
+  it('立即同步（⌘S）顶掉本机写入后排着的 1.5 秒防抖，改动这一轮就推上去', async () => {
+    const remote = new MemoryRemote();
+    let pushes = 0;
+    const base = remote.transport();
+    const transport: SyncTransport = { push: (rows) => (pushes++, base.push(rows)), pull: base.pull };
+    const d = await setup(transport);
+    await d.engine.start();
+    await d.engine.syncNow();
+    pushes = 0;
+    d.store.createTask({ body_md: '刚打的字' });
+    expect(d.live().filter((t) => t.ms === 1500)).toHaveLength(1);
+    await d.engine.syncNow();
+    expect(pushes).toBe(1);
+    expect(d.live().filter((t) => t.ms === 1500)).toHaveLength(0);
+    expect(d.engine.snapshot.phase).toBe('idle');
+    await d.engine.stop();
+  });
 });

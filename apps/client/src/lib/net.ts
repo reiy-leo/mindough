@@ -21,7 +21,7 @@ export const NET_TIMEOUT_MS = 20_000;
 
 export class NetTimeoutError extends Error {
   constructor(ms: number) {
-    super(`请求超过 ${Math.round(ms / 1000)} 秒没有响应`);
+    super(`请求超过 ${Math.round(ms / 1000)} 秒没有响应`); // i18n-ignore：只进控制台，界面上换成「网络不通」
     this.name = 'NetTimeoutError';
   }
 }

@@ -1040,6 +1040,8 @@ export const EN: Record<string, EnValue> = {
   重新登录: 'Sign In Again',
   重试: 'Try Again',
   立即同步: 'Sync Now',
+  // ⌘S 立即同步（Rei 2026-12-20）
+  '网络不通，稍后自动重试': 'No network connection; will retry automatically',
   'Apple（macOS / iOS）': 'Apple (macOS / iOS)',
   'Windows 11（WinUI 3）': 'Windows 11 (WinUI 3)',
   'Material 3（Android）': 'Material 3 (Android)',

@@ -198,7 +198,8 @@ export class SyncEngine {
   /**
    * 立即同步（推 + 拉）。正在同步时排一次，跑完再来一轮。永不抛错，结果在 status 里。
    * 一轮里每个请求都有超时（客户端 lib/net.ts），所以在途的这一轮总会结束，不会挡住后面的同步。
-   * 失败了自动排重试（scheduleRetry）；定时、回到前台、联网触发的同步来了，就顶掉排着的重试，不会多跑一轮。
+   * 失败了自动排重试（scheduleRetry）；定时、回到前台、联网、⌘S 触发的同步来了，就顶掉排着的重试，不会多跑一轮。
+   * 本机写入后排着的防抖推送也一并顶掉：这一轮开头会把已写的都推上去，不用 1.5 秒后再跑一轮。
    */
   syncNow(): Promise<void> {
     if (this.stopped) return Promise.resolve();
@@ -207,6 +208,8 @@ export class SyncEngine {
       return this.running;
     }
     this.clearRetry();
+    if (this.timer !== null) this.timers.clear(this.timer);
+    this.timer = null;
     this.running = (async () => {
       let failed: { needsLogin: boolean } | null = null;
       do {

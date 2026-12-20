@@ -2,7 +2,7 @@
  * 边打边存（Rei 2026-11-13 06:19「任务编辑器现在unfocus才会保存，更改成实时保存，而不是unfocus才保存。任务列表中也要实时更新标题绑定。」）
  *
  * 任务正文、打卡描述打字后停 300 ms 就写进本地库（列表标题跟着变）；一直不停地打，最多 2 秒也存一次。
- * 离开编辑器、按 Esc、关掉详情、切到别的任务、页面藏到后台 / 关掉、打卡前：马上把没存的存下去。
+ * 离开编辑器、按 Esc、关掉详情、切到别的任务、页面藏到后台 / 关掉、打卡前、按 ⌘S / Ctrl+S：马上把没存的存下去。
  * 输入法正在选字（composition）时不存，选完字再按 300 ms 算。
  *
  * 这里只管写本地库。推给别的设备另有同步引擎的防抖（core sync/engine.ts，本机写入后 1.5 秒没有新写入才推，
@@ -105,13 +105,29 @@ export function imeComposing(): boolean {
   return composingNow;
 }
 
-/** 页面藏到后台、关掉（pagehide）时调 fn；返回取消。 */
+/** 登记过的「马上存」：页面藏起、按 ⌘S / Ctrl+S（lib/save-key.ts）时都调。 */
+const flushNowFns = new Set<() => void>();
+
+/** 把所有开着的编辑器里排着没存的马上存下（⌘S 立即同步前先调，Rei 2026-12-20）。 */
+export function flushPendingEdits(): void {
+  for (const fn of [...flushNowFns]) {
+    try {
+      fn();
+    } catch (e) {
+      console.warn('存正文出错', e);
+    }
+  }
+}
+
+/** 页面藏到后台、关掉（pagehide）时调 fn；按 ⌘S / Ctrl+S 时也调（flushPendingEdits）。返回取消。 */
 export function onPageHide(fn: () => void): () => void {
-  if (typeof document === 'undefined') return () => {};
+  flushNowFns.add(fn);
+  if (typeof document === 'undefined') return () => void flushNowFns.delete(fn);
   const vis = () => document.visibilityState === 'hidden' && fn();
   document.addEventListener('visibilitychange', vis);
   window.addEventListener('pagehide', fn);
   return () => {
+    flushNowFns.delete(fn);
     document.removeEventListener('visibilitychange', vis);
     window.removeEventListener('pagehide', fn);
   };

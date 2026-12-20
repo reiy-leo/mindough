@@ -1,5 +1,5 @@
 import { installStrictGuard, useStrictSync } from './lib/strict';
-import { lazy, memo, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode, type TouchEvent as ReactTouchEvent } from 'react';
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode, type TouchEvent as ReactTouchEvent } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ScenarioBadge } from './components/Scenario';
 import { isDemoMode } from './lib/demo-mode';
@@ -73,6 +73,8 @@ const DidaImportSheet = lazy(() => import('./components/DidaImport').then((m) =>
 import { appName, tr, trc } from './lib/i18n';
 import { typingKey } from './lib/ime';
 import { isSearchShortcut, searchKeyLabel } from './lib/global-keys';
+import { createSaveKeyHandler, isSaveShortcut } from './lib/save-key';
+import { flushPendingEdits } from './lib/live-save';
 import { drawerInTopbar, mobileTopbar, topbarState } from './lib/mobile-topbar';
 import { DrawerButton, DrawerProvider } from './components/DrawerButton';
 import { TOPBAR_LEAD_ID, TOPBAR_SLOT_ID } from './lib/topbar-slot';
@@ -858,6 +860,36 @@ export function App() {
     location.replace(`${location.pathname}${location.search}${href({ page: 'myday' })}`);
     if (layout === 'mobile') setDrawerOpen(true);
   }, [route.page, layout]);
+
+  // ⌘S / Ctrl+S 立即同步（Rei 2026-12-20，lib/save-key）：先存下正在打的正文，再同步，toast 说状态；电脑布局才接，焦点在编辑器里也算
+  const { dismiss: uiDismiss, pushToast: uiPushToast } = ui;
+  const saveKey = useMemo(
+    () =>
+      createSaveKeyHandler({
+        flushEdits: flushPendingEdits,
+        isDemo: isDemoMode,
+        account: getAccount,
+        view: getSyncView,
+        online: () => navigator.onLine !== false,
+        syncNow,
+        show: (t) =>
+          uiPushToast({ tone: t.tone, message: t.message, actions: t.toSettings ? [{ label: tr('去设置'), onPress: () => navigate({ page: 'settings', section: 'account' }) }] : undefined }),
+        dismiss: uiDismiss,
+      }),
+    [uiPushToast, uiDismiss],
+  );
+  const saveKeyOn = layout !== 'mobile';
+  useEffect(() => {
+    if (!saveKeyOn) return;
+    const on = (e: KeyboardEvent) => {
+      if (!isSaveShortcut(e)) return;
+      e.preventDefault();
+      void saveKey(e.repeat);
+    };
+    // 捕获阶段：弹窗、编辑器自己拦下按键（stopPropagation）时也能收到
+    window.addEventListener('keydown', on, true);
+    return () => window.removeEventListener('keydown', on, true);
+  }, [saveKeyOn, saveKey]);
 
   // 快捷键：⌘F / Ctrl+F 搜索（lib/global-keys.ts，编辑器里也开；⌘K 只留给编辑器加链接）；⌘, / Ctrl+, 设置；N 快速新建（不在输入框时）
   useEffect(() => {

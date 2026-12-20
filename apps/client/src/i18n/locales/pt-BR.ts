@@ -1385,6 +1385,8 @@ export const MESSAGES: Record<string, MessageValue> = {
   "重新登录": "Entrar de novo",
   "重试": "Tentar de novo",
   "立即同步": "Sincronizar agora",
+  // ⌘S 立即同步（Rei 2026-12-20，待母语者看）
+  "网络不通，稍后自动重试": "Sem conexão de rede; vai tentar de novo automaticamente",
   "Apple（macOS / iOS）": "Apple (macOS / iOS)",
   "Windows 11（WinUI 3）": "Windows 11 (WinUI 3)",
   "Material 3（Android）": "Material 3 (Android)",

@@ -63,7 +63,10 @@ describe('快捷键的写法', () => {
   it('列的写法和快捷键都是编辑器真有的', () => {
     const rows = shortcutRows();
     const keys = rows.flatMap((r) => r.keys.map((c) => formatChord(c, true)));
-    expect(keys).toEqual(['⌘B', '⌘I', '⌘U', '⌘U', '1', '⌘U', '2', '⌘⌥X', '⌘⇧H', '⌘E', '⌘K', '⌘⌥1–6', '⌘⌥8', '⌘⌥7', '⌘⇧B', '⌘⌥C', '⇧↩', '⌥↑↓', '⌫', '⇧⌫']);
+    expect(keys).toEqual(['⌘B', '⌘I', '⌘U', '⌘U', '1', '⌘U', '2', '⌘⌥X', '⌘⇧H', '⌘E', '⌘K', '⌘⌥1–6', '⌘⌥8', '⌘⌥7', '⌘⇧B', '⌘⌥C', '⇧↩', '⌥↑↓', '⌫', '⇧⌫', '⌘S']);
+    // ⌘S 立即同步（Rei 2026-12-20，lib/save-key）：最后一行；手机格式栏不列
+    expect(rows.at(-1)?.label).toBe('立即同步');
+    expect(shortcutRows({ touch: true }).map((r) => r.label)).not.toContain('立即同步');
     expect(rows.map((r) => r.md).filter(Boolean)).toEqual(['**文字**', '*文字*', '~~文字~~', '==文字==', '`代码`', '[文字](网址)', '# ', '- ', '1. ', '[] ', '> ', '```', '---', '|3x2| ', '>> ', '$x^2$']);
   });
 });

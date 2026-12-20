@@ -22,6 +22,8 @@ export interface UiCtx {
   toasts: Toast[];
   /** 弹一条提示。多久关不由调用的地方定：没按钮 4 秒、带按钮 6 秒，电脑手机一样（lib/toast-timer）。 */
   toast: (t: Omit<Toast, 'id'>) => void;
+  /** 和 toast 一样，返回这条的 id（要提前关掉时传给 dismiss，如 ⌘S 同步的「正在同步…」）。 */
+  pushToast: (t: Omit<Toast, 'id'>) => number;
   dismiss: (id: number) => void;
   /** 鼠标停在提示上：先不关（只给鼠标用，触屏不调）。 */
   holdToast: (id: number) => void;
@@ -138,7 +140,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
     },
     [timers],
   );
-  const toast = useCallback(
+  const pushToast = useCallback(
     (t: Omit<Toast, 'id'>) => {
       const id = ++seq.current;
       // 最多留 3 条：挤掉的那条计时也一起去掉
@@ -147,9 +149,11 @@ export function UiProvider({ children }: { children: ReactNode }) {
         return [...ts.slice(-2), { ...t, id }];
       });
       timers.add(id, toastDuration(t));
+      return id;
     },
     [timers],
   );
+  const toast = useCallback((t: Omit<Toast, 'id'>) => void pushToast(t), [pushToast]);
   const holdToast = useCallback((id: number) => timers.hold(id), [timers]);
   const releaseToast = useCallback((id: number) => timers.release(id), [timers]);
 
@@ -157,6 +161,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
     () => ({
       toasts,
       toast,
+      pushToast,
       dismiss,
       holdToast,
       releaseToast,
@@ -171,7 +176,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
       didaImportOpen,
       setDidaImportOpen,
     }),
-    [toasts, toast, dismiss, holdToast, releaseToast, editingId, openEditor, closeDetail, quickCreate, paletteOpen, didaImportOpen],
+    [toasts, toast, pushToast, dismiss, holdToast, releaseToast, editingId, openEditor, closeDetail, quickCreate, paletteOpen, didaImportOpen],
   );
   const latest = useRef(value);
   latest.current = value;
