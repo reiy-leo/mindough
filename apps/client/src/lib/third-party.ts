@@ -16,7 +16,7 @@ export interface ThirdParty {
 export const THIRD_PARTY: ThirdParty[] = [
   { name: 'Tauri', license: 'MIT OR Apache-2.0', url: 'https://tauri.app', packages: ['tauri', '@tauri-apps/api'] },
   {
-    name: 'Tauri plugins (os, opener, deep-link, notification, dialog, clipboard-manager, single-instance)',
+    name: 'Tauri plugins (os, opener, deep-link, notification, dialog, clipboard-manager, single-instance, autostart, http)',
     license: 'MIT OR Apache-2.0',
     url: 'https://github.com/tauri-apps/plugins-workspace',
     packages: [
@@ -26,6 +26,7 @@ export const THIRD_PARTY: ThirdParty[] = [
       '@tauri-apps/plugin-notification',
       '@tauri-apps/plugin-dialog',
       '@tauri-apps/plugin-clipboard-manager',
+      '@tauri-apps/plugin-http',
       'tauri-plugin-os',
       'tauri-plugin-opener',
       'tauri-plugin-deep-link',
@@ -34,6 +35,7 @@ export const THIRD_PARTY: ThirdParty[] = [
       'tauri-plugin-clipboard-manager',
       'tauri-plugin-single-instance',
       'tauri-plugin-autostart',
+      'tauri-plugin-http',
     ],
   },
   { name: 'React', license: 'MIT', url: 'https://react.dev', packages: ['react', 'react-dom'] },
