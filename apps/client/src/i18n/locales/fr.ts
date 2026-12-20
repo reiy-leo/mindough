@@ -2058,7 +2058,7 @@ export const MESSAGES: Record<string, MessageValue> = {
   "紧凑": "Compacte",
   "正常": "Normale",
   "舒适": "Aérée",
-  "紧凑一屏放得下更多，舒适字和间距更大。只管电脑布局，只在这台设备上": "Compacte affiche plus à l’écran ; Aérée agrandit le texte et les espacements. Disposition ordinateur seulement, sur cet appareil uniquement",
+  "紧凑一屏放得下更多，舒适字和间距更大。只管电脑布局，只在这台设备上": "Compacte affiche plus à l’écran ; Aérée agrandit le texte et les espacements. Disposition ordinateur seulement, sur cet appareil uniquement",
 };
 
 export const DATA: Record<string, string> = {
